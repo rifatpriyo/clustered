@@ -269,15 +269,23 @@ fn ensure_loaded(
         .url
         .parse()
         .map_err(|error| format!("Could not parse the {} URL. {error}", service.name))?;
+    #[cfg(windows)]
+    let popup_requests = crate::links::windows::PopupRequests::default();
     let builder = WebviewBuilder::new(service.label, WebviewUrl::External(url))
         .data_directory(data_directory.clone())
         .focused(false)
-        .devtools(false);
+        .devtools(false)
+        .on_new_window(service_popup_handler(
+            app.clone(),
+            service_id,
+            data_directory,
+            service.label.to_owned(),
+            #[cfg(windows)]
+            popup_requests.clone(),
+        ));
 
     let builder = if service_id.uses_profile_popups() {
-        let builder = builder
-            .on_navigation(work_navigation)
-            .on_new_window(work_popup_handler(app.clone(), service_id, data_directory));
+        let builder = builder.on_navigation(work_navigation);
         if service_id != Service::Slack {
             builder
                 .on_document_title_changed(crate::unread::title_handler(service_id))
@@ -298,18 +306,7 @@ fn ensure_loaded(
     } else {
         // Classroom and its identity providers run in the same profile, using
         // ordinary HTTPS navigation and the default WebView2 user agent.
-        let app = app.clone();
-        let label = service.label;
-        builder
-            .on_navigation(classroom_navigation)
-            .on_new_window(move |url, _| {
-                if classroom_navigation(&url) {
-                    if let Some(view) = app.get_webview(label) {
-                        let _ = view.navigate(url);
-                    }
-                }
-                NewWindowResponse::Deny
-            })
+        builder.on_navigation(classroom_navigation)
     };
 
     // Child builders start visible. Keep the new child outside the client area until it is hidden.
@@ -328,9 +325,9 @@ fn ensure_loaded(
     if service_id.supports_preferences() {
         crate::notifications::attach(&webview, service_id);
     }
-    if service_id.uses_profile_popups() || !service_id.supports_preferences() {
-        restrict_remote(&webview, service_id.uses_profile_popups(), false);
-    }
+    restrict_remote(&webview, service_id.uses_profile_popups(), false);
+    #[cfg(windows)]
+    crate::links::windows::attach(&webview, service_id, popup_requests, None);
     #[cfg(windows)]
     if service_id.has_contextual_signals() {
         crate::unread::clear_on_source_change(&webview, service_id);
@@ -353,16 +350,86 @@ fn work_navigation(url: &Url) -> bool {
                 .is_some_and(|host| host == "localhost" || host.ends_with(".localhost")))
 }
 
-fn work_popup_handler(
+fn service_popup_handler(
     app: AppHandle,
     service: Service,
     profile: PathBuf,
+    source_label: String,
+    #[cfg(windows)] requests: crate::links::windows::PopupRequests,
 ) -> impl Fn(Url, NewWindowFeatures) -> NewWindowResponse<tauri::Wry> + Send + 'static {
     move |url, features| {
+        let source_view = app.get_webview(&source_label);
+        #[cfg(windows)]
+        let (intent, user_popup) = {
+            use crate::links::{authentication_page, can_open_outside, BrowserLink, PendingPopup};
+
+            let request = requests.take(&url);
+            let fallback = || source_view.as_ref().and_then(|view| view.url().ok());
+            let source = request
+                .as_ref()
+                .and_then(|data| data.source.clone())
+                .or_else(fallback);
+            let raw = request
+                .as_ref()
+                .map_or(url.as_str(), |data| data.raw.as_str());
+            let user = request.as_ref().is_some_and(|data| data.user);
+            if let Some(link) = BrowserLink::from_activation(service, source.as_ref(), raw, user) {
+                crate::links::windows::launch(&app, service, link);
+                return NewWindowResponse::Deny;
+            }
+
+            if url.as_str() == "about:blank" {
+                let Some(source) = source.filter(|source| {
+                    (user && can_open_outside(service, source))
+                        || (service.uses_profile_popups() && authentication_page(service, source))
+                }) else {
+                    return NewWindowResponse::Deny;
+                };
+                (
+                    Some(PendingPopup {
+                        source,
+                        initiated_by_user: user,
+                    }),
+                    user,
+                )
+            } else {
+                if source
+                    .as_ref()
+                    .is_some_and(|source| can_open_outside(service, source))
+                    && !crate::links::internal_destination(service, &url)
+                {
+                    return NewWindowResponse::Deny;
+                }
+                (None, user)
+            }
+        };
+
+        #[cfg(not(windows))]
+        let deferred = false;
+        #[cfg(not(windows))]
+        let user_popup = false;
+        #[cfg(windows)]
+        let deferred = intent.is_some();
+        if !service.uses_profile_popups() && !deferred {
+            let within_service = user_popup && crate::links::service_document(service, &url);
+            if classroom_navigation(&url) && (within_service || service == Service::Classroom) {
+                if let Some(view) = source_view {
+                    let _ = view.navigate(url);
+                }
+            }
+            return NewWindowResponse::Deny;
+        }
         if !work_navigation(&url) {
             return NewWindowResponse::Deny;
         }
-        match open_work_popup(&app, service, &profile, features) {
+        match open_service_popup(
+            &app,
+            service,
+            &profile,
+            features,
+            #[cfg(windows)]
+            intent,
+        ) {
             Ok(Some(window)) => NewWindowResponse::Create { window },
             Ok(None) => NewWindowResponse::Deny,
             Err(_) => {
@@ -373,13 +440,16 @@ fn work_popup_handler(
     }
 }
 
-fn open_work_popup(
+fn open_service_popup(
     app: &AppHandle,
     service: Service,
     profile: &Path,
     features: NewWindowFeatures,
+    #[cfg(windows)] intent: Option<crate::links::PendingPopup>,
 ) -> tauri::Result<Option<tauri::WebviewWindow>> {
-    let Some(owner) = app.get_webview_window("shell") else {
+    // The shell already contains child webviews when a service requests a popup.
+    // Tauri's single-webview window lookup therefore cannot resolve its owner.
+    let Some(owner) = app.get_window("shell") else {
         return Ok(None);
     };
     if !owner.is_visible()? || owner.is_minimized()? {
@@ -389,27 +459,48 @@ fn open_work_popup(
     let spec = service.spec();
     let sequence = NEXT_POPUP.fetch_add(1, Ordering::Relaxed);
     let label = format!("{}-popup-{sequence}", spec.label);
-    let window = tauri::WebviewWindowBuilder::new(
+    #[cfg(windows)]
+    let requests = crate::links::windows::PopupRequests::default();
+    #[cfg(windows)]
+    let visible = intent.is_none();
+    #[cfg(not(windows))]
+    let visible = true;
+    let builder = tauri::WebviewWindowBuilder::new(
         app,
-        label,
+        &label,
         WebviewUrl::External(Url::parse("about:blank").expect("valid empty popup URL")),
     )
     .title(spec.name)
     .inner_size(850.0, 680.0)
-    .parent(&owner)?
+    .visible(visible)
+    .focused(visible);
+    #[cfg(windows)]
+    let builder = builder.owner_raw(owner.hwnd()?);
+    #[cfg(not(windows))]
+    let builder = if let Some(owner) = app.get_webview_window("shell") {
+        builder.parent(&owner)?
+    } else {
+        builder
+    };
     // On Windows this carries the opener's WebView2 environment into the popup.
-    .window_features(features)
-    .data_directory(profile.to_path_buf())
-    .devtools(false)
-    .on_navigation(work_navigation)
-    .on_new_window(work_popup_handler(
-        app.clone(),
-        service,
-        profile.to_path_buf(),
-    ))
-    .build()?;
+    let window = builder
+        .window_features(features)
+        .data_directory(profile.to_path_buf())
+        .devtools(false)
+        .on_navigation(work_navigation)
+        .on_new_window(service_popup_handler(
+            app.clone(),
+            service,
+            profile.to_path_buf(),
+            label,
+            #[cfg(windows)]
+            requests.clone(),
+        ))
+        .build()?;
 
     restrict_remote(window.as_ref(), true, true);
+    #[cfg(windows)]
+    crate::links::windows::attach(window.as_ref(), service, requests, intent);
     Ok(Some(window))
 }
 

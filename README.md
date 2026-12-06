@@ -1,9 +1,13 @@
 ﻿<div align="center">
-  <h1>Messaging v0.2</h1>
+  <h1>Messaging v0.2.1</h1>
   <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
-  <p><a href="#whats-new-in-v02">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a></p>
+  <p><a href="#whats-new-in-v021">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
 </div>
+
+## What's new in v0.2.1
+
+External web links from Discord and the other service views now open in your Windows default browser. If Discord asks you to confirm a destination, choose **Open Link** to continue. The browser receives the full URL, and Messaging keeps the current service page open with its draft and scroll position. Google Drive handles sign-in and file access in the browser. See the [changelog](CHANGELOG.md) for the full development history.
 
 ## What's new in v0.2
 
@@ -44,4 +48,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.2.0_x64-setup.exe`. Install that build to use the Windows startup registration switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.2.1_x64-setup.exe`. Install that build to use the Windows startup registration switch.

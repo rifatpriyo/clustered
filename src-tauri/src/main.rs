@@ -3,6 +3,7 @@
 mod activation;
 mod chrome;
 mod desktop;
+mod links;
 mod notifications;
 mod profile;
 mod services;
