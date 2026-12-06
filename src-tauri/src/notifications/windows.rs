@@ -8,6 +8,7 @@ use std::{
 };
 
 use tauri::{AppHandle, Manager, Webview};
+use url::Url;
 use webview2_com::{
     take_pwstr,
     Microsoft::Web::WebView2::Win32::{ICoreWebView2Notification, ICoreWebView2_24},
@@ -86,7 +87,7 @@ pub(super) fn attach(view: &Webview, service: Service) {
                 controller.ParentWindow(&mut parent)?;
                 let mut token = 0;
                 let callback =
-                    NotificationReceivedEventHandler::create(Box::new(move |_, args| {
+                    NotificationReceivedEventHandler::create(Box::new(move |sender, args| {
                         let Some(args) = args else { return Ok(()) };
                         // Take ownership of every intercepted event before inspecting it.
                         args.SetHandled(true)?;
@@ -102,9 +103,23 @@ pub(super) fn attach(view: &Webview, service: Service) {
                             .copied()
                             .unwrap_or(false);
                         let (foreground, focused) = chat_focus(parent.0);
-                        if let Some((name, body)) =
-                            route(service, &origin, enabled, foreground, focused)
-                        {
+                        let page = if enabled && service.has_contextual_signals() {
+                            sender.and_then(|core| {
+                                let mut source = PWSTR::null();
+                                core.Source(&mut source).ok()?;
+                                Url::parse(&take_pwstr(source)).ok()
+                            })
+                        } else {
+                            None
+                        };
+                        if let Some((name, body)) = route(
+                            service,
+                            &origin,
+                            enabled,
+                            foreground,
+                            focused,
+                            page.as_ref(),
+                        ) {
                             let notification = args.Notification()?;
                             if let Err(error) = show_toast(&app, service, name, body, notification)
                             {

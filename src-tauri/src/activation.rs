@@ -9,12 +9,15 @@ use crate::services::Service;
 pub struct Activation {
     latest_request: u64,
     pub active: Option<Service>,
+    pub settings_open: bool,
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ActivationResult {
-    active: Option<Service>,
-    error: Option<String>,
+    pub active: Option<Service>,
+    pub settings_open: bool,
+    pub error: Option<String>,
 }
 
 impl Activation {
@@ -29,7 +32,26 @@ impl Activation {
     pub fn current(&self) -> ActivationResult {
         ActivationResult {
             active: self.active,
+            settings_open: self.settings_open,
             error: None,
+        }
+    }
+
+    pub fn set_settings(
+        &mut self,
+        request_id: u64,
+        open: bool,
+        update: impl FnOnce(Option<Service>) -> Result<(), String>,
+    ) -> ActivationResult {
+        if !self.request(request_id) || self.settings_open == open {
+            return self.current();
+        }
+        match update(self.active) {
+            Ok(()) => {
+                self.settings_open = open;
+                self.current()
+            }
+            Err(error) => self.failed(error),
         }
     }
 
@@ -47,12 +69,17 @@ impl Activation {
         match show(self.active) {
             Ok(()) => {
                 self.active = Some(service);
+                self.settings_open = false;
                 self.current()
             }
-            Err(error) => ActivationResult {
-                active: self.active,
-                error: Some(error),
-            },
+            Err(error) => self.failed(error),
+        }
+    }
+
+    fn failed(&self, error: String) -> ActivationResult {
+        ActivationResult {
+            error: Some(error),
+            ..self.current()
         }
     }
 }
@@ -153,5 +180,53 @@ mod tests {
         activation.finish(2, Service::Teams, |_| Ok(()));
         let late = activation.finish(1, Service::Slack, |_| panic!("stale Slack shown"));
         assert_eq!(late.active, Some(Service::Teams));
+    }
+
+    #[test]
+    fn settings_supersedes_pending_activation_and_restores_the_previous_service() {
+        let mut activation = Activation::default();
+        activation.request(1);
+        activation.finish(1, Telegram, |_| Ok(()));
+        activation.request(2);
+
+        let settings = activation.set_settings(3, true, |previous| {
+            assert_eq!(previous, Some(Telegram));
+            Ok(())
+        });
+        assert!(settings.settings_open);
+        assert!(
+            activation
+                .finish(2, Discord, |_| panic!("late service covered Settings"))
+                .settings_open
+        );
+
+        let restored = activation.set_settings(4, false, |previous| {
+            assert_eq!(previous, Some(Telegram));
+            Ok(())
+        });
+        assert!(!restored.settings_open);
+        assert_eq!(restored.active, Some(Telegram));
+    }
+
+    #[test]
+    fn a_service_selection_leaves_settings_only_when_the_view_is_ready() {
+        let mut activation = Activation::default();
+        activation.set_settings(1, true, |_| Ok(()));
+        activation.request(3);
+        assert!(
+            activation
+                .set_settings(2, false, |_| panic!("stale Settings close"))
+                .settings_open
+        );
+        assert!(
+            activation
+                .finish(3, Discord, |_| Err("could not show view".into()))
+                .settings_open
+        );
+
+        activation.request(4);
+        let opened = activation.finish(4, Discord, |_| Ok(()));
+        assert!(!opened.settings_open);
+        assert_eq!(opened.active, Some(Discord));
     }
 }

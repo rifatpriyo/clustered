@@ -45,8 +45,8 @@ pub fn set_desktop_alert(
     service_id: Service,
     enabled: bool,
 ) -> Result<(), String> {
-    if !service_id.is_chat() {
-        return Err("Desktop alerts are available for chat services.".into());
+    if !service_id.supports_preferences() {
+        return Err("Choose a service that supports desktop alerts.".into());
     }
     let path = settings::path(&app, SETTINGS_FILE)?;
     let mut preferences = state.0.lock().expect("desktop alert settings");
@@ -85,16 +85,24 @@ fn route(
     origin: &str,
     enabled: bool,
     app_foreground: bool,
-    chat_focused: bool,
+    view_focused: bool,
+    page: Option<&Url>,
 ) -> Option<(&'static str, &'static str)> {
-    if !service.is_chat()
+    if !service.supports_preferences()
         || !enabled
         || !trusted_origin(service, origin)
-        || (app_foreground && chat_focused)
+        || (app_foreground && view_focused)
+        || (service.has_contextual_signals()
+            && !page.is_some_and(|url| service.is_service_page(url)))
     {
         return None;
     }
-    Some((service.spec().name, "New message"))
+    let body = if service == Service::Gmail {
+        "New email"
+    } else {
+        "New message"
+    };
+    Some((service.spec().name, body))
 }
 
 fn click_callback(service: Service, select: impl Fn(Service)) -> impl Fn() {
@@ -144,12 +152,13 @@ mod tests {
                     origin,
                     legacy.get(&service).copied().unwrap_or(false),
                     false,
-                    false
+                    false,
+                    None,
                 ),
                 None
             );
             assert_eq!(
-                route(service, origin, true, false, false),
+                route(service, origin, true, false, false, None),
                 Some((service.spec().name, "New message"))
             );
         }
@@ -167,9 +176,17 @@ mod tests {
     #[test]
     fn first_banner_keeps_its_service_after_a_second_banner_arrives() {
         let selections = Mutex::new(Vec::new());
-        assert!(route(WhatsApp, "https://web.whatsapp.com/", true, true, false).is_some());
+        assert!(route(
+            WhatsApp,
+            "https://web.whatsapp.com/",
+            true,
+            true,
+            false,
+            None
+        )
+        .is_some());
         let first = click_callback(WhatsApp, |service| selections.lock().unwrap().push(service));
-        assert!(route(Discord, "https://discord.com/", true, true, false).is_some());
+        assert!(route(Discord, "https://discord.com/", true, true, false, None).is_some());
         let _second = click_callback(Discord, |service| selections.lock().unwrap().push(service));
         first();
         first();
@@ -179,18 +196,70 @@ mod tests {
     #[test]
     fn focused_chat_is_suppressed_and_minimized_or_background_app_can_show() {
         let origin = "https://web.whatsapp.com/";
-        assert_eq!(route(WhatsApp, origin, true, true, true), None);
+        assert_eq!(route(WhatsApp, origin, true, true, true, None), None);
         assert_eq!(
-            route(WhatsApp, origin, true, false, true),
+            route(WhatsApp, origin, true, false, true, None),
             Some(("WhatsApp", "New message"))
         );
         assert_eq!(
-            route(WhatsApp, origin, true, true, false),
+            route(WhatsApp, origin, true, true, false, None),
             Some(("WhatsApp", "New message"))
         );
-        assert_eq!(route(WhatsApp, origin, false, false, false), None);
+        assert_eq!(route(WhatsApp, origin, false, false, false, None), None);
     }
 
+    #[test]
+    fn new_services_require_opt_in_and_their_service_page_for_generic_alerts() {
+        let legacy: Preferences =
+            serde_json::from_str(r#"{"telegram":true,"slack":true,"teams":false}"#).unwrap();
+        assert!(legacy[&Telegram] && legacy[&Service::Slack]);
+        assert!(!legacy[&Service::Teams]);
+        for (service, origin, page, other, body) in [
+            (
+                Service::Gmail,
+                "https://mail.google.com",
+                "https://mail.google.com/mail/u/2/#sent",
+                "https://accounts.google.com/AccountChooser",
+                "New email",
+            ),
+            (
+                Service::Messenger,
+                "https://www.facebook.com",
+                "https://www.facebook.com/messages/t/test/",
+                "https://www.facebook.com/notifications/",
+                "New message",
+            ),
+        ] {
+            let page = Url::parse(page).unwrap();
+            let other = Url::parse(other).unwrap();
+            assert!(!legacy.contains_key(&service));
+            assert_eq!(
+                route(service, origin, false, false, false, Some(&page)),
+                None
+            );
+            assert_eq!(
+                route(service, origin, true, false, false, Some(&page)),
+                Some((service.spec().name, body))
+            );
+            assert_eq!(route(service, origin, true, true, true, Some(&page)), None);
+            assert_eq!(
+                route(service, origin, true, false, false, Some(&other)),
+                None
+            );
+            assert_eq!(
+                route(
+                    service,
+                    "https://accounts.google.com",
+                    true,
+                    false,
+                    false,
+                    Some(&page)
+                ),
+                None
+            );
+            assert_eq!(route(service, origin, true, false, false, None), None);
+        }
+    }
     #[test]
     fn sender_must_match_the_services_exact_https_origin() {
         assert!(trusted_origin(Telegram, "https://web.telegram.org"));

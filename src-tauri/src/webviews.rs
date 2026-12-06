@@ -2,11 +2,11 @@
 // Bounds placement is adapted from its src-tauri/src/platform/mod.rs.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::async_runtime::Mutex;
-use tauri::webview::{NewWindowFeatures, NewWindowResponse, WebviewBuilder};
+use tauri::webview::{NewWindowFeatures, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, State, Webview, WebviewUrl};
 use url::Url;
 
@@ -25,11 +25,24 @@ pub struct ServiceViews {
 struct Session {
     activation: Activation,
     bounds: Option<Rect>,
+    bounds_revision: u64,
     creating: Option<Service>,
+}
+
+impl Session {
+    fn update_bounds(&mut self, measurement: ContentBounds) -> Result<Rect, String> {
+        let rect = measurement.to_rect()?;
+        if measurement.revision >= self.bounds_revision {
+            self.bounds_revision = measurement.revision;
+            self.bounds = Some(rect);
+        }
+        Ok(self.bounds.unwrap_or(rect))
+    }
 }
 
 #[derive(Deserialize)]
 pub struct ContentBounds {
+    revision: u64,
     x: f64,
     y: f64,
     width: f64,
@@ -37,7 +50,7 @@ pub struct ContentBounds {
 }
 
 impl ContentBounds {
-    fn into_rect(self) -> Result<Rect, String> {
+    fn to_rect(&self) -> Result<Rect, String> {
         if ![self.x, self.y, self.width, self.height]
             .into_iter()
             .all(f64::is_finite)
@@ -56,6 +69,33 @@ impl ContentBounds {
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShellService {
+    id: Service,
+    name: &'static str,
+    supports_preferences: bool,
+}
+
+#[derive(Serialize)]
+pub struct ShellState {
+    selection: ActivationResult,
+    services: [ShellService; Service::ALL.len()],
+}
+
+#[tauri::command]
+pub async fn shell_state(views: State<'_, ServiceViews>) -> Result<ShellState, String> {
+    let session = views.session.lock().await;
+    Ok(ShellState {
+        selection: session.activation.current(),
+        services: Service::ALL.map(|id| ShellService {
+            id,
+            name: id.spec().name,
+            supports_preferences: id.supports_preferences(),
+        }),
+    })
+}
+
 // Creating a WebView2 child from a synchronous command can deadlock on Windows.
 #[tauri::command]
 pub async fn activate_service(
@@ -65,10 +105,10 @@ pub async fn activate_service(
     request_id: u64,
     bounds: ContentBounds,
 ) -> Result<ActivationResult, String> {
-    let fallback_bounds = bounds.into_rect()?;
     let app = shell.app_handle();
-    let (service, ready_view) = {
+    let (service, ready_view, measured_bounds) = {
         let mut session = views.session.lock().await;
+        let bounds = session.update_bounds(bounds)?;
         if !session.activation.request(request_id) {
             return Ok(session.activation.current());
         }
@@ -80,7 +120,7 @@ pub async fn activate_service(
         } else {
             None
         };
-        (service, ready)
+        (service, ready, bounds)
     };
 
     let loaded = if let Some(view) = ready_view {
@@ -90,23 +130,71 @@ pub async fn activate_service(
     };
 
     let mut session = views.session.lock().await;
-    let bounds = session.bounds.unwrap_or(fallback_bounds);
-    Ok(session
+    let bounds = session.bounds.unwrap_or(measured_bounds);
+    let settings_open = session.activation.settings_open;
+    let result = session
         .activation
         .finish(request_id, service_id, |previous| {
             let previous = service_view(app, previous);
             let result = loaded.and_then(|webview| {
                 let previous_to_hide = previous
                     .as_ref()
-                    .filter(|view| view.label() != webview.label());
-                show_and_focus(&webview, previous_to_hide, bounds)
+                    .filter(|view| !settings_open && view.label() != webview.label());
+                show_view(&webview, previous_to_hide, bounds)
                     .map_err(|error| format!("Could not show {}. {error}", service.name))
             });
-            if result.is_err() {
-                restore_view(previous);
+            if result.is_ok() {
+                set_caption(&shell, Some(service.name));
+            } else if !settings_open {
+                if let Some(view) = previous {
+                    let _ = view.show();
+                    let _ = focus_if_foreground(&view);
+                }
             }
             result
-        }))
+        });
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn set_settings_open(
+    shell: Webview,
+    views: State<'_, ServiceViews>,
+    request_id: u64,
+    open: bool,
+    bounds: ContentBounds,
+) -> Result<ActivationResult, String> {
+    let mut session = views.session.lock().await;
+    let bounds = session.update_bounds(bounds)?;
+    Ok(session.activation.set_settings(request_id, open, |active| {
+        if let Some(view) = service_view(shell.app_handle(), active) {
+            if open {
+                view.hide()
+            } else {
+                show_view(&view, None, bounds)
+            }
+            .map_err(|error| format!("Could not change the Settings view. {error}"))?;
+        }
+        if open {
+            let _ = focus_if_foreground(&shell);
+        }
+        set_caption(
+            &shell,
+            if open {
+                Some("Settings")
+            } else {
+                active.map(|id| id.spec().name)
+            },
+        );
+        Ok(())
+    }))
+}
+
+fn set_caption(shell: &Webview, pane: Option<&str>) {
+    let title = pane.map_or_else(|| "Messaging".into(), |pane| format!("Messaging · {pane}"));
+    if let Err(error) = shell.window().set_title(&title) {
+        eprintln!("Could not update the window title. {error}");
+    }
 }
 
 pub fn preload(app: &AppHandle, chats: Vec<Service>) {
@@ -144,11 +232,19 @@ fn service_view(app: &AppHandle, service: Option<Service>) -> Option<Webview> {
         .and_then(|spec| app.get_webview(spec.label))
 }
 
-fn restore_view(view: Option<Webview>) {
-    if let Some(view) = view {
-        let _ = view.show();
-        let _ = view.set_focus();
-    }
+fn focus_if_foreground(view: &Webview) -> tauri::Result<()> {
+    let view = view.clone();
+    let window = view.window();
+    // Check on the UI thread when the focus operation runs. The user may have
+    // closed to the tray while the service was still opening.
+    window.clone().run_on_main_thread(move || {
+        if window.is_visible().unwrap_or(false)
+            && !window.is_minimized().unwrap_or(true)
+            && window.is_focused().unwrap_or(false)
+        {
+            let _ = view.set_focus();
+        }
+    })
 }
 
 fn ensure_loaded(
@@ -178,22 +274,26 @@ fn ensure_loaded(
         .focused(false)
         .devtools(false);
 
-    let builder = if service_id.is_work_chat() {
+    let builder = if service_id.uses_profile_popups() {
         let builder = builder
             .on_navigation(work_navigation)
             .on_new_window(work_popup_handler(app.clone(), service_id, data_directory));
-        if service_id == Service::Teams {
+        if service_id != Service::Slack {
             builder
                 .on_document_title_changed(crate::unread::title_handler(service_id))
-                .on_page_load(|view, load| {
-                    if !crate::unread::is_teams_chat_page(load.url()) {
-                        crate::unread::clear(&view, Service::Teams);
+                .on_page_load(move |view, load| {
+                    if (service_id == Service::Teams
+                        && !crate::unread::is_teams_chat_page(load.url()))
+                        || (service_id.has_contextual_signals()
+                            && load.event() == PageLoadEvent::Started)
+                    {
+                        crate::unread::clear(&view, service_id);
                     }
                 })
         } else {
             builder
         }
-    } else if service_id.is_chat() {
+    } else if service_id.supports_preferences() {
         builder.on_document_title_changed(crate::unread::title_handler(service_id))
     } else {
         // Classroom and its identity providers run in the same profile, using
@@ -225,11 +325,15 @@ fn ensure_loaded(
         let _ = webview.close();
         return Err(format!("Could not prepare {}. {error}", service.name));
     }
-    if service_id.is_chat() {
+    if service_id.supports_preferences() {
         crate::notifications::attach(&webview, service_id);
     }
-    if service_id.is_work_chat() || !service_id.is_chat() {
-        restrict_remote(&webview, service_id.is_work_chat(), false);
+    if service_id.uses_profile_popups() || !service_id.supports_preferences() {
+        restrict_remote(&webview, service_id.uses_profile_popups(), false);
+    }
+    #[cfg(windows)]
+    if service_id.has_contextual_signals() {
+        crate::unread::clear_on_source_change(&webview, service_id);
     }
     Ok(webview)
 }
@@ -355,16 +459,12 @@ fn restrict_remote(_webview: &Webview, _block_external_schemes: bool, _popup: bo
     }
 }
 
-fn show_and_focus(
-    webview: &Webview,
-    previous: Option<&Webview>,
-    bounds: Rect,
-) -> tauri::Result<()> {
+fn show_view(webview: &Webview, previous: Option<&Webview>, bounds: Rect) -> tauri::Result<()> {
     webview.set_bounds(bounds)?;
     if let Some(previous) = previous {
         previous.hide()?;
     }
-    if let Err(error) = webview.show().and_then(|()| webview.set_focus()) {
+    if let Err(error) = webview.show().and_then(|()| focus_if_foreground(webview)) {
         let _ = webview.hide();
         return Err(error);
     }
@@ -378,9 +478,10 @@ pub async fn set_content_bounds(
     bounds: ContentBounds,
 ) -> Result<(), String> {
     let mut session = views.session.lock().await;
-    let bounds = bounds.into_rect()?;
-    session.bounds = Some(bounds);
-    if let Some(webview) = service_view(&app, session.activation.active) {
+    let bounds = session.update_bounds(bounds)?;
+    if let Some(webview) =
+        service_view(&app, session.activation.active).filter(|_| !session.activation.settings_open)
+    {
         webview
             .set_bounds(bounds)
             .map_err(|error| format!("Could not position the active service. {error}"))?;
@@ -413,13 +514,18 @@ mod tests {
     }
 
     #[test]
-    fn work_chat_navigation_keeps_web_sign_in_and_blocks_external_app_launches() {
+    fn profile_popup_navigation_keeps_web_sign_in_and_blocks_external_app_launches() {
         for address in [
             "https://app.slack.com/client",
             "https://slack.com/signin",
             "https://teams.microsoft.com/",
             "https://teams.cloud.microsoft/v2/",
             "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
+            "https://www.facebook.com/messages/",
+            "https://www.facebook.com/login/",
+            "https://www.facebook.com/checkpoint/",
+            "https://mail.google.com/",
+            "https://accounts.google.com/AccountChooser",
             "https://identity.example.test/saml/sign-in",
             "about:blank",
         ] {

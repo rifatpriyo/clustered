@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activation;
+mod chrome;
 mod desktop;
 mod notifications;
 mod profile;
@@ -9,6 +10,8 @@ mod settings;
 mod startup;
 mod unread;
 mod webviews;
+
+use tauri::Manager;
 
 fn main() {
     let minimized = startup::minimized_launch(std::env::args_os());
@@ -26,6 +29,9 @@ fn main() {
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
         .setup(move |app| {
+            if let Some(window) = app.get_window("shell") {
+                chrome::style_caption(&window);
+            }
             notifications::setup(app);
             let tray_available = desktop::setup(app);
             startup::ready(app.handle(), tray_available);
@@ -36,8 +42,11 @@ fn main() {
         })
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
+            webviews::shell_state,
             webviews::activate_service,
+            webviews::set_settings_open,
             webviews::set_content_bounds,
+            chrome::set_rail_tooltip,
             unread::sync_unread,
             notifications::desktop_alerts,
             notifications::set_desktop_alert,

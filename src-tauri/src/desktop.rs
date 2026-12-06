@@ -27,8 +27,9 @@ struct WindowSettings {
 
 impl WindowSettings {
     fn startup_chats(&self) -> Vec<Service> {
-        Service::CHATS
+        Service::ALL
             .into_iter()
+            .filter(|service| service.supports_preferences())
             .filter(|service| self.preload_chats.contains(service))
             .collect()
     }
@@ -132,8 +133,8 @@ pub fn set_preload_chat(
     service_id: Service,
     enabled: bool,
 ) -> Result<(), String> {
-    if !service_id.is_chat() {
-        return Err("Choose a chat service to preload.".into());
+    if !service_id.supports_preferences() {
+        return Err("Choose a service that supports preloading.".into());
     }
     let mut preferences = state.preferences.lock().expect("window settings");
     let mut updated = preferences.clone();
@@ -184,6 +185,7 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     match event {
         WindowEvent::CloseRequested { api, .. } => {
+            crate::chrome::dismiss_tooltip(window);
             let state = app.state::<Desktop>();
             let close_to_tray = state
                 .preferences
@@ -205,6 +207,10 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         WindowEvent::Destroyed => {
             begin_shutdown(app);
         }
+        WindowEvent::Moved(_)
+        | WindowEvent::Resized(_)
+        | WindowEvent::ScaleFactorChanged { .. }
+        | WindowEvent::Focused(false) => crate::chrome::dismiss_tooltip(window),
         _ => {}
     }
 }
@@ -272,5 +278,16 @@ mod tests {
                 .unwrap();
         assert_eq!(selected.startup_chats(), [Service::Slack]);
         assert!(selected.close_to_tray);
+    }
+
+    #[test]
+    fn a_new_service_can_preload_independently() {
+        for (json, service) in [
+            (r#"{"preloadChats":["messenger"]}"#, Service::Messenger),
+            (r#"{"preloadChats":["gmail"]}"#, Service::Gmail),
+        ] {
+            let settings: WindowSettings = serde_json::from_str(json).unwrap();
+            assert_eq!(settings.startup_chats(), [service]);
+        }
     }
 }

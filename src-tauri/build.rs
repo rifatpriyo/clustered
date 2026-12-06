@@ -1,8 +1,11 @@
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "shell_state",
             "activate_service",
+            "set_settings_open",
             "set_content_bounds",
+            "set_rail_tooltip",
             "sync_unread",
             "desktop_alerts",
             "set_desktop_alert",

@@ -4,8 +4,11 @@
   "local": true,
   "webviews": ["shell"],
   "permissions": [
+    "allow-shell-state",
     "allow-activate-service",
+    "allow-set-settings-open",
     "allow-set-content-bounds",
+    "allow-set-rail-tooltip",
     "allow-sync-unread",
     "allow-desktop-alerts",
     "allow-set-desktop-alert",

@@ -1,38 +1,40 @@
-# Messaging v0.1
+﻿<div align="center">
+  <h1>Messaging v0.2</h1>
+  <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
+  <p><a href="#whats-new-in-v02">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a></p>
+  <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
+</div>
 
-Messaging is a personal Windows 11 desktop app that brings Telegram, Discord, WhatsApp, Google Classroom, Slack, and Microsoft Teams into one window. This is the first version, **v0.1**, packaged as `0.1.0`. It uses Tauri 2, Rust, Svelte 5, TypeScript, pnpm, and Microsoft Edge WebView2.
+## What's new in v0.2
+
+| Area | What changed |
+| --- | --- |
+| **Window and navigation** | A 64 px charcoal rail gives the provider page more room. The selected service has a mint marker, the native Windows title follows the selection, and full-name tooltips work with the mouse and keyboard. The service list scrolls in short windows while the Settings gear stays in place. |
+| **Settings** | The gear opens a dedicated pane with Windows startup and tray controls plus separate **Load at sign-in** and **Desktop alerts** switches for each eligible service. Controls stack in narrow windows. Press **Esc** to return to the loaded service. |
+| **Messenger** | Opens [Facebook Messages](https://www.facebook.com/messages/) in its own persistent profile. Meta handles sign-in and any verification steps. |
+| **Gmail** | Opens [Gmail](https://mail.google.com/) using Google's account chooser. Gmail and Classroom use separate profiles, so you can sign in with a personal inbox and a school account independently. |
+
+Messenger and Gmail start with preloading and desktop alerts off. Their unread badges depend on a recognizable title from the service itself. A number in a Gmail subject or a Messenger thread title does not create a badge.
 
 ## Using Messaging
 
-- Pick a service in the sidebar and sign in on its official website. WhatsApp uses its usual phone-linking flow. Classroom opens the official website for courses, assignments, and deadlines. The app requires no API keys or OAuth client files.
-- Each service has a separate WebView2 profile. Open tabs stay loaded when you switch services, and sign-ins can survive a full quit while the provider session is valid.
-- Unread badges reflect counts reported by Telegram, Discord, WhatsApp, and Microsoft Teams. Slack has no numeric badge. An absent count leaves the badge empty.
-- In **Settings**, enable **Desktop alerts** for individual chat services. Eligible website notifications show a generic Windows banner. Clicking a banner restores Messaging and opens the service that sent it. Delivery depends on the website, its notification permission, and Windows notification settings.
-- **Close to system tray** keeps the app running when you close the window. Use the tray icon to restore it or choose **Quit** to exit. **Start in the tray when I sign in to Windows** is a separate setting. Under **Preload at sign-in**, choose which chats should load during a quiet startup. These settings start off.
+**Services** · Telegram, Discord, WhatsApp, Google Classroom, Slack, Microsoft Teams, Messenger, and Gmail.
 
-## Development history
+- **Sign in on the provider's page.** Messaging uses the official websites in WebView2 and requires no developer account, API key, or OAuth client file. Google may limit sign-in in embedded browsers. [Google Account Help](https://support.google.com/accounts/answer/7675428)
+- **Switch freely.** Service pages stay loaded while you move between them or open Settings. A valid provider session can survive a full app restart.
+- **Choose what runs in the background.** Use **Close to system tray** to keep Messaging running when the window closes. The tray menu offers **Show window** and **Quit**. **Start in the tray when I sign in to Windows** controls Windows startup, and **Load at sign-in** chooses the services preloaded during that quiet launch.
+- **Opt in to alerts.** Eligible website notifications show a generic Windows banner. Selecting it restores Messaging and opens the originating service. Delivery depends on the service and Windows notification settings.
 
-1. **Telegram.** Built the Windows shell and sidebar. Telegram was the first native child webview, with a stable profile, one view per service, resize-aware positioning, and retry when creation fails. App commands stayed scoped to the local shell.
-2. **Discord.** Added a separate profile and a shared Rust service registry. Switching started hiding and showing existing views, so a chat or channel could stay open. The activation code ignores stale requests when a newer sidebar click arrives during loading.
-3. **WhatsApp.** Reused the switcher and persistent profiles for the official WhatsApp Web client. WhatsApp handles QR refresh and phone linking in its own page. The three chat tabs can switch without reloading.
-4. **Classroom deadlines prototype.** Built a local read-only page with Google Desktop OAuth, a loopback callback, PKCE, and Windows Credential Manager for refresh tokens. It fetched published coursework across active courses, showed upcoming deadlines in local time, and opened assignments in the browser. At this stage the prototype needed a developer OAuth client file in the Windows user profile.
-5. **Unread badges.** Added title-change listeners and an in-memory count per service. Hidden views could update their own sidebar buttons. Counts replace earlier values, plain or invalid titles clear the badge, and the parser avoids treating a conversation name such as `Study Group (2026)` as an unread count.
-6. **Clickable Windows notifications.** Added per-service opt-in alerts from genuine WebView2 notification events. Banners use the service name and `New message`, and each click targets the service tied to that banner. Alerts are suppressed for the focused service while Messaging is in the foreground.
-7. **System tray.** Added optional close-to-tray, **Show window**, **Quit**, and single-instance restore. Restoring keeps the current tab and loaded views. A notification can arrive while the app is hidden and restore it when clicked.
-8. **Start at Windows sign-in.** Added current-user startup registration and a quiet `--minimized` launch. An ordinary second launch restores the existing window, and a second quiet launch leaves it as it was.
-9. **Classroom moved to the official website.** The Connect flow was reworked to use build-time app configuration. A subsequent pass replaced the local deadlines page and OAuth integration with a browser shortcut, then moved Classroom into its own persistent in-app webview. The current app opens the official Classroom site in Messaging and builds without Google credentials. Google or a school can still block embedded sign-in.
-10. **Slack and Microsoft Teams.** Added both official clients after Classroom, with separate persistent profiles and same-profile authentication popups. Added opt-in Windows alerts and startup preloads. Teams can report unread counts from its chat pages, and Slack’s badge stays empty.
+## Build on Windows
 
-## Run and build on Windows
-
-The development build uses Node.js, pnpm, Rust with the Windows MSVC toolchain, Visual Studio C++ Build Tools, and WebView2. Run these commands from the repository root in PowerShell.
+The app uses Tauri 2, Rust, Svelte 5, TypeScript, pnpm, and Microsoft Edge WebView2. Development requires Node.js, pnpm, the Rust MSVC toolchain, Visual Studio C++ Build Tools, and WebView2.
 
 ```powershell
 pnpm install --frozen-lockfile
 pnpm tauri dev
 ```
 
-Use these commands to run the checks and build the installer.
+Run the checks and package the x64 Windows installer from the repository root.
 
 ```powershell
 pnpm check
@@ -42,4 +44,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The x64 Windows installer is generated at `src-tauri/target/release/bundle/nsis/Messaging_0.1.0_x64-setup.exe`.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.2.0_x64-setup.exe`. Install that build to use the Windows startup registration switch.

@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -14,6 +15,8 @@ pub enum Service {
     Classroom,
     Slack,
     Teams,
+    Messenger,
+    Gmail,
 }
 
 pub struct ServiceSpec {
@@ -24,12 +27,15 @@ pub struct ServiceSpec {
 }
 
 impl Service {
-    pub const CHATS: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Telegram,
         Self::Discord,
         Self::WhatsApp,
+        Self::Classroom,
         Self::Slack,
         Self::Teams,
+        Self::Messenger,
+        Self::Gmail,
     ];
 
     pub fn spec(self) -> ServiceSpec {
@@ -70,11 +76,58 @@ impl Service {
                 label: "svc-teams",
                 url: "https://teams.microsoft.com/",
             },
+            Self::Messenger => ServiceSpec {
+                id: "messenger",
+                name: "Messenger",
+                label: "svc-messenger",
+                url: "https://www.facebook.com/messages/",
+            },
+            Self::Gmail => ServiceSpec {
+                id: "gmail",
+                name: "Gmail",
+                label: "svc-gmail",
+                url: "https://mail.google.com/",
+            },
         }
     }
 
-    pub fn is_chat(self) -> bool {
+    pub fn supports_preferences(self) -> bool {
         self != Self::Classroom
+    }
+
+    pub fn uses_profile_popups(self) -> bool {
+        self.is_work_chat() || self.has_contextual_signals()
+    }
+
+    pub fn has_contextual_signals(self) -> bool {
+        matches!(self, Self::Messenger | Self::Gmail)
+    }
+
+    pub fn is_service_page(self, url: &Url) -> bool {
+        if url.scheme() != "https"
+            || url.port().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+        {
+            return false;
+        }
+        match (self, url.host_str()) {
+            (Self::Messenger, Some("www.facebook.com")) => {
+                let path = url.path().trim_end_matches('/');
+                path == "/messages"
+                    || ["/messages/t/", "/messages/e2ee/t/"]
+                        .iter()
+                        .any(|prefix| path.starts_with(prefix))
+            }
+            (Self::Gmail, Some("mail.google.com")) => {
+                let path = url.path().trim_end_matches('/');
+                path == "/mail"
+                    || path.strip_prefix("/mail/u/").is_some_and(|account| {
+                        !account.is_empty() && account.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+            }
+            _ => false,
+        }
     }
 
     pub fn is_work_chat(self) -> bool {
@@ -104,9 +157,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn work_chats_have_stable_ids_and_separate_profiles() {
+    fn newer_services_have_stable_ids_and_separate_profiles() {
         let mut profiles = std::collections::HashSet::new();
-        for service in Service::CHATS.into_iter().chain([Service::Classroom]) {
+        for service in Service::ALL {
             assert!(profiles.insert(service.spec().profile_path()));
         }
         for (key, service, name, label, url) in [
@@ -123,6 +176,20 @@ mod tests {
                 "Microsoft Teams",
                 "svc-teams",
                 "https://teams.microsoft.com/",
+            ),
+            (
+                "messenger",
+                Service::Messenger,
+                "Messenger",
+                "svc-messenger",
+                "https://www.facebook.com/messages/",
+            ),
+            (
+                "gmail",
+                Service::Gmail,
+                "Gmail",
+                "svc-gmail",
+                "https://mail.google.com/",
             ),
         ] {
             assert_eq!(
@@ -146,7 +213,7 @@ mod tests {
             spec.profile_path(),
             Path::new("profiles").join(crate::profile::folder_name("classroom"))
         );
-        assert!(!id.is_chat());
+        assert!(!id.supports_preferences());
         for chat in [Service::Telegram, Service::Discord, Service::WhatsApp] {
             assert_ne!(spec.profile_path(), chat.spec().profile_path());
         }

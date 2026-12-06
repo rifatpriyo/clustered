@@ -33,22 +33,35 @@ impl Count {
 // Recognize a leading count followed by the service's own title. Numbers in
 // conversation names (such as "Study Group (2026)") are ordinary title text.
 fn parse_title(service: Service, title: &str) -> Option<Count> {
+    if service == Service::Gmail {
+        let (number, account) = title.trim().strip_prefix("Inbox (")?.split_once(") - ")?;
+        let account = account.strip_suffix(" - Gmail")?;
+        if account.trim().is_empty() {
+            return None;
+        }
+        return parse_count(number);
+    }
     let (number, name) = title.trim().strip_prefix('(')?.split_once(") ")?;
     let recognized = match service {
         Service::Telegram => matches!(name, "Telegram" | "Telegram Web" | "Telegram Air"),
         Service::Discord => name == "Discord",
         Service::WhatsApp => name == "WhatsApp",
+        Service::Messenger => name == "Messenger",
         Service::Teams => {
             matches!(name, "Microsoft Teams" | "Teams")
                 || (name.starts_with("Chat | ") || name.starts_with("Chat and channels | "))
                     && name.ends_with(" | Microsoft Teams")
         }
-        Service::Classroom | Service::Slack => false,
+        Service::Classroom | Service::Slack | Service::Gmail => false,
     };
     if !recognized {
         return None;
     }
 
+    parse_count(number)
+}
+
+fn parse_count(number: &str) -> Option<Count> {
     let digits = number.strip_suffix('+').unwrap_or(number);
     if digits.is_empty() || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
         return None;
@@ -102,14 +115,28 @@ fn publish(app: &AppHandle, update: Update) -> tauri::Result<()> {
 
 pub fn title_handler(service_id: Service) -> impl Fn(Webview, String) + Send + 'static {
     move |webview, title| {
-        let count = if service_id == Service::Teams
-            && !webview.url().is_ok_and(|url| is_teams_chat_page(&url))
-        {
-            None
-        } else {
-            parse_title(service_id, &title)
+        let count = match service_id {
+            Service::Teams | Service::Messenger | Service::Gmail => webview
+                .url()
+                .ok()
+                .and_then(|url| parse_page_title(service_id, &url, &title)),
+            _ => parse_title(service_id, &title),
         };
-        update_count(&webview, service_id, count);
+        update_count(webview.app_handle(), service_id, count);
+    }
+}
+
+fn parse_page_title(service: Service, url: &Url, title: &str) -> Option<Count> {
+    let context = match service {
+        Service::Teams => is_teams_chat_page(url),
+        Service::Gmail => service.is_service_page(url) && url.fragment() == Some("inbox"),
+        Service::Messenger => service.is_service_page(url),
+        _ => true,
+    };
+    if context {
+        parse_title(service, title)
+    } else {
+        None
     }
 }
 
@@ -127,12 +154,30 @@ pub fn is_teams_chat_page(url: &Url) -> bool {
 }
 
 pub fn clear(webview: &Webview, service: Service) {
-    update_count(webview, service, None);
+    update_count(webview.app_handle(), service, None);
 }
 
-fn update_count(webview: &Webview, service: Service, count: Option<Count>) {
+#[cfg(windows)]
+pub fn clear_on_source_change(webview: &Webview, service: Service) {
+    use webview2_com::SourceChangedEventHandler;
+
     let app = webview.app_handle().clone();
-    let _ = webview.run_on_main_thread(move || {
+    let _ = webview.with_webview(move |platform| unsafe {
+        if let Ok(core) = platform.controller().CoreWebView2() {
+            // Hash navigation and account switching can occur without a new document.
+            let callback = SourceChangedEventHandler::create(Box::new(move |_, _| {
+                update_count(&app, service, None);
+                Ok(())
+            }));
+            let _ = core.add_SourceChanged(&callback, &mut 0);
+        }
+    });
+}
+
+fn update_count(app: &AppHandle, service: Service, count: Option<Count>) {
+    let session = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let app = session;
         let update = app
             .state::<UnreadCounts>()
             .0
@@ -169,6 +214,74 @@ pub fn sync_unread(shell: Webview) -> Result<(), String> {
 mod tests {
     use super::*;
     use Service::{Discord, Telegram, WhatsApp};
+
+    #[test]
+    fn gmail_counts_only_a_provider_title_in_the_inbox() {
+        use Service::Gmail;
+        let inbox = Url::parse("https://mail.google.com/mail/u/12/#inbox").unwrap();
+        let title = "Inbox (12) - account - Gmail";
+        assert_eq!(
+            parse_page_title(Gmail, &inbox, title).unwrap().badge(),
+            "12"
+        );
+        for title in [
+            "Invoice (12) - account - Gmail",
+            "Inbox (12) - Gmail",
+            "Inbox (12) -  - Gmail",
+            "Inbox (0) - account - Gmail",
+            "Inbox (12++) - account - Gmail",
+        ] {
+            assert!(parse_page_title(Gmail, &inbox, title).is_none(), "{title}");
+        }
+        for address in [
+            "https://mail.google.com/mail/u/12/#inbox/messageid",
+            "https://mail.google.com/mail/u/12/#sent",
+            "https://mail.google.com/mail/u/12/",
+            "https://mail.google.com/mail/u/12/logout#inbox",
+            "https://accounts.google.com/AccountChooser#inbox",
+            "https://mail.google.com.example.test/mail/u/12/#inbox",
+        ] {
+            assert!(parse_page_title(Gmail, &Url::parse(address).unwrap(), title).is_none());
+        }
+
+        let mut counts = Counts::default();
+        counts.set(Gmail, parse_page_title(Gmail, &inbox, title));
+        assert_eq!(counts.set(Gmail, None).unwrap().count, None);
+        let other = Url::parse("https://mail.google.com/mail/u/2/#inbox").unwrap();
+        let count = parse_page_title(Gmail, &other, "Inbox (3) - other - Gmail");
+        assert_eq!(
+            counts.set(Gmail, count).unwrap().count.as_deref(),
+            Some("3")
+        );
+    }
+
+    #[test]
+    fn messenger_ignores_conversation_names_and_facebook_notifications() {
+        use Service::Messenger;
+        let messages = Url::parse("https://www.facebook.com/messages/").unwrap();
+        assert_eq!(
+            parse_page_title(Messenger, &messages, "(3) Messenger")
+                .unwrap()
+                .badge(),
+            "3"
+        );
+        let thread = Url::parse("https://www.facebook.com/messages/e2ee/t/example/").unwrap();
+        assert!(parse_page_title(Messenger, &thread, "(3) Messenger").is_some());
+        assert!(parse_page_title(Messenger, &thread, "Project (3) - Messenger").is_none());
+        assert!(parse_page_title(Messenger, &messages, "(3) Facebook").is_none());
+        for address in [
+            "https://www.facebook.com/",
+            "https://www.facebook.com/notifications/",
+            "https://www.facebook.com/login/",
+            "https://www.facebook.com/checkpoint/",
+            "https://www.facebook.com/messages-disabled/",
+        ] {
+            assert!(
+                parse_page_title(Messenger, &Url::parse(address).unwrap(), "(3) Messenger")
+                    .is_none()
+            );
+        }
+    }
 
     fn report(counts: &mut Counts, service: Service, title: &str) -> Option<Update> {
         counts.set(service, parse_title(service, title))
