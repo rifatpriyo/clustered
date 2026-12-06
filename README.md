@@ -43,5 +43,3 @@ pnpm tauri build
 ```
 
 The x64 Windows installer is generated at `src-tauri/target/release/bundle/nsis/Messaging_0.1.0_x64-setup.exe`.
-
-Parts of the service registry and webview handling were adapted from Cloister. See [LICENSE-CLOISTER](LICENSE-CLOISTER) for the MIT license and copyright notice.
