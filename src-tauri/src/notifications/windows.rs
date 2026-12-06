@@ -1,0 +1,284 @@
+// WinRT click routing adapted from Cloister's src-tauri/src/platform/toast.rs.
+// Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
+
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+use tauri::{AppHandle, Manager, Webview};
+use webview2_com::{
+    take_pwstr,
+    Microsoft::Web::WebView2::Win32::{ICoreWebView2Notification, ICoreWebView2_24},
+    NotificationCloseRequestedEventHandler, NotificationReceivedEventHandler,
+};
+use windows::{
+    core::{Interface, Result, HSTRING, PWSTR},
+    Data::Xml::Dom::XmlDocument,
+    Foundation::TypedEventHandler,
+    Win32::System::WinRT::{RoInitialize, RO_INIT_SINGLETHREADED},
+    UI::Notifications::{
+        NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier,
+    },
+};
+use windows_sys::Win32::{
+    Foundation::HWND,
+    UI::{
+        Input::KeyboardAndMouse::GetFocus,
+        Shell::SetCurrentProcessExplicitAppUserModelID,
+        WindowsAndMessaging::{
+            GetAncestor, GetForegroundWindow, IsChild, IsIconic, IsWindowVisible, GA_ROOT,
+        },
+    },
+};
+use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+
+use super::{click_callback, open_service, route, Alerts, Service};
+
+// WebView2 interfaces belong to the window's STA. WinRT callbacks only post an
+// ID back to that thread and never capture a WebView2 COM pointer.
+thread_local! {
+    static HANDLERS: RefCell<HashMap<Service, Registration>> = RefCell::default();
+    static TOASTS: RefCell<HashMap<u64, ActiveToast>> = RefCell::default();
+}
+static NEXT_TOAST: AtomicU64 = AtomicU64::new(1);
+
+pub(super) fn register_identity(app: &AppHandle) {
+    let id = &app.config().identifier;
+    let display_name = app.config().product_name.as_deref().unwrap_or("Messaging");
+    // The installer also supplies this AUMID on its Start menu shortcut.
+    // Register the display name for unpackaged developer runs under the same app identity.
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    if let Ok((key, _)) = user.create_subkey(format!(r"Software\Classes\AppUserModelId\{id}")) {
+        let _ = key.set_value("DisplayName", &display_name);
+    }
+    let wide: Vec<_> = id.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let _ = SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
+        // The window thread owns the WinRT objects for its lifetime.
+        let _ = RoInitialize(RO_INIT_SINGLETHREADED);
+    }
+}
+
+struct Registration {
+    core: ICoreWebView2_24,
+    token: i64,
+}
+
+impl Drop for Registration {
+    fn drop(&mut self) {
+        let _ = unsafe { self.core.remove_NotificationReceived(self.token) };
+    }
+}
+
+pub(super) fn attach(view: &Webview, service: Service) {
+    let app = view.app_handle().clone();
+    let _ = view.with_webview(move |platform| {
+        if HANDLERS.with_borrow(|handlers| handlers.contains_key(&service)) {
+            return;
+        }
+        let registered = unsafe {
+            let controller = platform.controller();
+            (|| {
+                let core = controller.CoreWebView2()?.cast::<ICoreWebView2_24>()?;
+                let mut parent = Default::default();
+                controller.ParentWindow(&mut parent)?;
+                let mut token = 0;
+                let callback =
+                    NotificationReceivedEventHandler::create(Box::new(move |_, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        // Take ownership of every intercepted event before inspecting it.
+                        args.SetHandled(true)?;
+                        let mut origin = PWSTR::null();
+                        args.SenderOrigin(&mut origin)?;
+                        let origin = take_pwstr(origin);
+                        let enabled = app
+                            .state::<Alerts>()
+                            .0
+                            .lock()
+                            .expect("desktop alert settings")
+                            .get(&service)
+                            .copied()
+                            .unwrap_or(false);
+                        let (foreground, focused) = chat_focus(parent.0);
+                        if let Some((name, body)) =
+                            route(service, &origin, enabled, foreground, focused)
+                        {
+                            let notification = args.Notification()?;
+                            if let Err(error) = show_toast(&app, service, name, body, notification)
+                            {
+                                eprintln!(
+                                    "Windows could not deliver a desktop alert (0x{:08X}).",
+                                    error.code().0 as u32
+                                );
+                            }
+                        }
+                        Ok(())
+                    }));
+                core.add_NotificationReceived(&callback, &mut token)?;
+                Ok::<_, windows::core::Error>(Registration { core, token })
+            })()
+        };
+        match registered {
+            Ok(hook) => HANDLERS.with_borrow_mut(|handlers| {
+                handlers.insert(service, hook);
+            }),
+            Err(_) => eprintln!("WebView2 page notifications are unavailable for this view."),
+        }
+    });
+}
+
+fn chat_focus(container: HWND) -> (bool, bool) {
+    unsafe {
+        let window = GetAncestor(container, GA_ROOT);
+        let foreground = !window.is_null()
+            && IsWindowVisible(window) != 0
+            && IsIconic(window) == 0
+            && GetForegroundWindow() == window;
+        let focus = GetFocus();
+        let focused = IsWindowVisible(container) != 0
+            && !focus.is_null()
+            && (focus == container || IsChild(container, focus) != 0);
+        (foreground, focused)
+    }
+}
+
+struct ActiveToast {
+    page: ICoreWebView2Notification,
+    toast: ToastNotification,
+    notifier: ToastNotifier,
+    activated: Option<i64>,
+    dismissed: Option<i64>,
+    failed: Option<i64>,
+    page_close: Option<i64>,
+}
+
+impl Drop for ActiveToast {
+    fn drop(&mut self) {
+        if let Some(token) = self.activated {
+            let _ = self.toast.RemoveActivated(token);
+        }
+        if let Some(token) = self.dismissed {
+            let _ = self.toast.RemoveDismissed(token);
+        }
+        if let Some(token) = self.failed {
+            let _ = self.toast.RemoveFailed(token);
+        }
+        if let Some(token) = self.page_close {
+            let _ = unsafe { self.page.remove_CloseRequested(token) };
+        }
+    }
+}
+
+fn take_toast(id: u64) -> Option<ActiveToast> {
+    TOASTS.with_borrow_mut(|toasts| toasts.remove(&id))
+}
+
+fn show_toast(
+    app: &AppHandle,
+    service: Service,
+    title: &str,
+    body: &str,
+    page: ICoreWebView2Notification,
+) -> Result<()> {
+    let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
+        &app.config().identifier,
+    ))?;
+    // Some unpackaged identities cannot query Setting before their first
+    // toast. Show still goes through Windows' notification policy.
+    if notifier
+        .Setting()
+        .is_ok_and(|setting| setting != NotificationSetting::Enabled)
+    {
+        return Ok(());
+    }
+    // Only the service's fixed display name and generic body reach Windows.
+    let xml = XmlDocument::new()?;
+    let mut silent = false.into();
+    let _ = unsafe { page.IsSilent(&mut silent) };
+    let audio = if silent.as_bool() {
+        r#"<audio silent="true"/>"#
+    } else {
+        ""
+    };
+    xml.LoadXml(&HSTRING::from(format!(
+        r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text><text>{body}</text></binding></visual>{audio}</toast>"#,
+    )))?;
+    let toast = ToastNotification::CreateToastNotification(&xml)?;
+    let id = NEXT_TOAST.fetch_add(1, Ordering::Relaxed);
+    let mut entry = ActiveToast {
+        page: page.clone(),
+        toast: toast.clone(),
+        notifier: notifier.clone(),
+        activated: None,
+        dismissed: None,
+        failed: None,
+        page_close: None,
+    };
+
+    let activation = app.clone();
+    let click = click_callback(service, move |service| {
+        let app = activation.clone();
+        let _ = activation.run_on_main_thread(move || {
+            if let Some(entry) = take_toast(id) {
+                let _ = unsafe { entry.page.ReportClicked() };
+                open_service(&app, service);
+            }
+        });
+    });
+    entry.activated = Some(toast.Activated(&TypedEventHandler::new(move |_, _| {
+        click();
+        Ok(())
+    }))?);
+
+    let dismissal = app.clone();
+    entry.dismissed = Some(toast.Dismissed(&TypedEventHandler::new(move |_, _| {
+        let _ = dismissal.run_on_main_thread(move || {
+            if let Some(entry) = take_toast(id) {
+                let _ = unsafe { entry.page.ReportClosed() };
+            }
+        });
+        Ok(())
+    }))?);
+
+    let failure = app.clone();
+    entry.failed = Some(toast.Failed(&TypedEventHandler::new(move |_, _| {
+        let _ = failure.run_on_main_thread(move || {
+            if let Some(entry) = take_toast(id) {
+                let _ = unsafe { entry.page.ReportClosed() };
+            }
+        });
+        Ok(())
+    }))?);
+
+    let mut close_token = 0;
+    unsafe {
+        page.add_CloseRequested(
+            &NotificationCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                if let Some(entry) = take_toast(id) {
+                    let _ = entry.notifier.Hide(&entry.toast);
+                }
+                Ok(())
+            })),
+            &mut close_token,
+        )?;
+    }
+    entry.page_close = Some(close_token);
+    TOASTS.with_borrow_mut(|toasts| toasts.insert(id, entry));
+    if let Err(error) = notifier.Show(&toast) {
+        take_toast(id);
+        return Err(error);
+    }
+    let _ = unsafe { page.ReportShown() };
+    Ok(())
+}
+
+pub(super) fn detach_all() {
+    let toasts = TOASTS.with_borrow_mut(std::mem::take);
+    for (_, entry) in toasts {
+        let _ = entry.notifier.Hide(&entry.toast);
+    }
+    let handlers = HANDLERS.with_borrow_mut(std::mem::take);
+    drop(handlers);
+}

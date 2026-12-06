@@ -1,0 +1,20 @@
+{
+  "identifier": "shell",
+  "description": "Allow the local shell to switch service views and manage app settings.",
+  "local": true,
+  "webviews": ["shell"],
+  "permissions": [
+    "allow-activate-service",
+    "allow-set-content-bounds",
+    "allow-sync-unread",
+    "allow-desktop-alerts",
+    "allow-set-desktop-alert",
+    "allow-tray-settings",
+    "allow-set-close-to-tray",
+    "allow-set-preload-chat",
+    "allow-startup-registration",
+    "allow-set-startup-registration",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

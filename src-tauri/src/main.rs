@@ -1,0 +1,57 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod activation;
+mod desktop;
+mod notifications;
+mod profile;
+mod services;
+mod settings;
+mod startup;
+mod unread;
+mod webviews;
+
+fn main() {
+    let minimized = startup::minimized_launch(std::env::args_os());
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            startup::second_launch(app, args);
+        }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([startup::MINIMIZED_FLAG])
+                .build(),
+        )
+        .manage(desktop::Desktop::default())
+        .manage(startup::LaunchState::new(minimized))
+        .manage(webviews::ServiceViews::default())
+        .manage(unread::UnreadCounts::default())
+        .setup(move |app| {
+            notifications::setup(app);
+            let tray_available = desktop::setup(app);
+            startup::ready(app.handle(), tray_available);
+            if minimized && tray_available {
+                desktop::preload_startup_chats(app.handle());
+            }
+            Ok(())
+        })
+        .on_window_event(desktop::window_event)
+        .invoke_handler(tauri::generate_handler![
+            webviews::activate_service,
+            webviews::set_content_bounds,
+            unread::sync_unread,
+            notifications::desktop_alerts,
+            notifications::set_desktop_alert,
+            desktop::tray_settings,
+            desktop::set_close_to_tray,
+            desktop::set_preload_chat,
+            startup::startup_registration,
+            startup::set_startup_registration
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build Messaging")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                desktop::exit(app);
+            }
+        });
+}
