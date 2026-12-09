@@ -14,6 +14,12 @@ fn main() {
             "set_preload_chat",
             "startup_registration",
             "set_startup_registration",
+            "set_downloads_open",
+            "list_downloads",
+            "open_download",
+            "reveal_download",
+            "remove_download",
+            "clear_finished_downloads",
         ]),
     ))
     .expect("failed to build Tauri application metadata");

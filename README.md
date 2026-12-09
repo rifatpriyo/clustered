@@ -1,24 +1,53 @@
 ﻿<div align="center">
-  <h1>Messaging v0.2.1</h1>
+  <h1>Messaging v0.3.0</h1>
   <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
-  <p><a href="#whats-new-in-v021">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="CHANGELOG.md">Changelog</a></p>
+  <p><a href="#whats-new-in-v030">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
 </div>
 
-## What's new in v0.2.1
+## What's new in v0.3.0
 
-External web links from Discord and the other service views now open in your Windows default browser. If Discord asks you to confirm a destination, choose **Open Link** to continue. The browser receives the full URL, and Messaging keeps the current service page open with its draft and scroll position. Google Drive handles sign-in and file access in the browser. See the [changelog](CHANGELOG.md) for the full development history.
+### 📥 Downloads, inside Messaging
 
-## What's new in v0.2
+Before v0.3, clicking a PDF, an attachment or any other download link inside a service did nothing. Now the file saves straight to your Windows **Downloads** folder, and Messaging keeps track of it. You no longer need to open the service in a browser to get a file.
 
-| Area | What changed |
+| | What you get |
 | --- | --- |
-| **Window and navigation** | A 64 px charcoal rail gives the provider page more room. The selected service has a mint marker, the native Windows title follows the selection, and full-name tooltips work with the mouse and keyboard. The service list scrolls in short windows while the Settings gear stays in place. |
-| **Settings** | The gear opens a dedicated pane with Windows startup and tray controls plus separate **Load at sign-in** and **Desktop alerts** switches for each eligible service. Controls stack in narrow windows. Press **Esc** to return to the loaded service. |
-| **Messenger** | Opens [Facebook Messages](https://www.facebook.com/messages/) in its own persistent profile. Meta handles sign-in and any verification steps. |
-| **Gmail** | Opens [Gmail](https://mail.google.com/) using Google's account chooser. Gmail and Classroom use separate profiles, so you can sign in with a personal inbox and a school account independently. |
+| **Rail button** | A download arrow above the Settings gear, with a mint badge counting downloads in progress. |
+| **Downloads pane** | Opens like Settings, newest first. Each row shows the file name, the service it came from, and its state: a spinner while saving, a check when done, a mark when it failed. |
+| **Actions** | **Open**, **Show in folder** and **Remove** on every row, plus **Clear finished** for the whole list. Remove only takes the row off the list. The file stays on disk. |
+| **Finish toast** | A short banner above the service when a file finishes. Click it to open the file. A failed download takes you to the pane instead. |
+| **History** | The list is saved between launches. A download interrupted by closing the app is marked done if its file arrived, otherwise failed. |
 
-Messenger and Gmail start with preloading and desktop alerts off. Their unread badges depend on a recognizable title from the service itself. A number in a Gmail subject or a Messenger thread title does not create a badge.
+```mermaid
+flowchart LR
+    A["Click a download in<br/>Gmail, Slack, Discord,<br/>WhatsApp…"] --> B["Messaging picks a safe,<br/>unique file name"]
+    B --> C["Saving…<br/>badge + spinner"]
+    C -->|finished| D["✓ Done<br/>toast → Open"]
+    C -->|interrupted| E["✕ Failed<br/>shown in the pane"]
+```
+
+### Works everywhere a file can come from
+
+- **Every service and every popup.** Attachments that open in a popup first, as Gmail, Slack and Discord file hosts do, are handled the same way as downloads in the main view.
+- **blob: and data: links**, as used by WhatsApp Web and other in-page generated files, save like ordinary links.
+- **Same file twice?** The second copy becomes `report (1).pdf`, then `report (2).pdf`, and so on. Two downloads running at once never claim the same name.
+- **No Downloads folder?** It is created.
+
+### Safe by default
+
+- **Programs are never launched.** `.exe`, `.msi`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.scr`, `.lnk` and similar files only open in their folder, never run.
+- **Clean file names.** Characters Windows rejects, reserved device names such as `CON`, trailing dots, and hidden text-direction characters that can disguise an extension are all removed.
+- **The interface never handles file paths.** Open and Show in folder name a download by its id, and the app looks up the path itself.
+
+### Under the hood
+
+| Layer | Change |
+| --- | --- |
+| Rust | New `downloads` module: one shared WebView2 download handler, a `Downloads` state, a `downloads-changed` event, and five commands for listing, opening, revealing, removing and clearing. Uses `tauri-plugin-opener`. |
+| Shell | Settings and Downloads share one overlay model, so either pane hides the active service view and **Esc** closes whichever is open. |
+| Svelte | New `Downloads.svelte` pane, a rail button with a badge, and a toast bar, all in the existing charcoal and mint styling. |
+| Tests | Unit tests cover file-name cleaning, duplicate numbering, executable detection, data-URL storage, matching a finished download to its row, and the overlay model. |
 
 ## Using Messaging
 
@@ -27,6 +56,7 @@ Messenger and Gmail start with preloading and desktop alerts off. Their unread b
 - **Sign in on the provider's page.** Messaging uses the official websites in WebView2 and requires no developer account, API key, or OAuth client file. Google may limit sign-in in embedded browsers. [Google Account Help](https://support.google.com/accounts/answer/7675428)
 - **Switch freely.** Service pages stay loaded while you move between them or open Settings. A valid provider session can survive a full app restart.
 - **Choose what runs in the background.** Use **Close to system tray** to keep Messaging running when the window closes. The tray menu offers **Show window** and **Quit**. **Start in the tray when I sign in to Windows** controls Windows startup, and **Load at sign-in** chooses the services preloaded during that quiet launch.
+- **Download files in place.** Downloads save to your Windows Downloads folder. The rail's download button lists them, and you can open or show each one from there.
 - **Opt in to alerts.** Eligible website notifications show a generic Windows banner. Selecting it restores Messaging and opens the originating service. Delivery depends on the service and Windows notification settings.
 
 ## Build on Windows
@@ -48,4 +78,36 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.2.1_x64-setup.exe`. Install that build to use the Windows startup registration switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.0_x64-setup.exe`. Install that build to use the Windows startup registration switch.
+
+## Release history
+
+Earlier release notes are kept here unchanged. The [changelog](CHANGELOG.md) has every release, including the original v0.1 development milestones.
+
+<details>
+<summary><strong>v0.2.1</strong> · External links open in the default browser</summary>
+
+External web links from Discord and the other service views now open in your Windows default browser. If Discord asks you to confirm a destination, choose **Open Link** to continue. The browser receives the full URL, and Messaging keeps the current service page open with its draft and scroll position. Google Drive handles sign-in and file access in the browser. See the [changelog](CHANGELOG.md) for the full development history.
+
+</details>
+
+<details>
+<summary><strong>v0.2.0</strong> · New shell, Settings pane, Messenger and Gmail</summary>
+
+| Area | What changed |
+| --- | --- |
+| **Window and navigation** | A 64 px charcoal rail gives the provider page more room. The selected service has a mint marker, the native Windows title follows the selection, and full-name tooltips work with the mouse and keyboard. The service list scrolls in short windows while the Settings gear stays in place. |
+| **Settings** | The gear opens a dedicated pane with Windows startup and tray controls plus separate **Load at sign-in** and **Desktop alerts** switches for each eligible service. Controls stack in narrow windows. Press **Esc** to return to the loaded service. |
+| **Messenger** | Opens [Facebook Messages](https://www.facebook.com/messages/) in its own persistent profile. Meta handles sign-in and any verification steps. |
+| **Gmail** | Opens [Gmail](https://mail.google.com/) using Google's account chooser. Gmail and Classroom use separate profiles, so you can sign in with a personal inbox and a school account independently. |
+
+Messenger and Gmail start with preloading and desktop alerts off. Their unread badges depend on a recognizable title from the service itself. A number in a Gmail subject or a Messenger thread title does not create a badge.
+
+</details>
+
+<details>
+<summary><strong>v0.1.0</strong> · The first eight-service build</summary>
+
+See the [v0.1 milestones in the changelog](CHANGELOG.md#v010) and the [v0.1 README](https://github.com/rifatpriyo/clustered/blob/0197ffa/README.md).
+
+</details>

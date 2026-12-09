@@ -10,7 +10,7 @@ use tauri::webview::{NewWindowFeatures, NewWindowResponse, PageLoadEvent, Webvie
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, State, Webview, WebviewUrl};
 use url::Url;
 
-use crate::activation::{Activation, ActivationResult};
+use crate::activation::{Activation, ActivationResult, Overlay};
 use crate::services::{Service, ServiceSpec};
 
 static NEXT_POPUP: AtomicU64 = AtomicU64::new(1);
@@ -131,7 +131,7 @@ pub async fn activate_service(
 
     let mut session = views.session.lock().await;
     let bounds = session.bounds.unwrap_or(measured_bounds);
-    let settings_open = session.activation.settings_open;
+    let overlay_open = session.activation.overlay.is_some();
     let result = session
         .activation
         .finish(request_id, service_id, |previous| {
@@ -139,13 +139,13 @@ pub async fn activate_service(
             let result = loaded.and_then(|webview| {
                 let previous_to_hide = previous
                     .as_ref()
-                    .filter(|view| !settings_open && view.label() != webview.label());
+                    .filter(|view| !overlay_open && view.label() != webview.label());
                 show_view(&webview, previous_to_hide, bounds)
                     .map_err(|error| format!("Could not show {}. {error}", service.name))
             });
             if result.is_ok() {
                 set_caption(&shell, Some(service.name));
-            } else if !settings_open {
+            } else if !overlay_open {
                 if let Some(view) = previous {
                     let _ = view.show();
                     let _ = focus_if_foreground(&view);
@@ -164,30 +164,54 @@ pub async fn set_settings_open(
     open: bool,
     bounds: ContentBounds,
 ) -> Result<ActivationResult, String> {
+    set_overlay(shell, &views, Overlay::Settings, request_id, open, bounds).await
+}
+
+#[tauri::command]
+pub async fn set_downloads_open(
+    shell: Webview,
+    views: State<'_, ServiceViews>,
+    request_id: u64,
+    open: bool,
+    bounds: ContentBounds,
+) -> Result<ActivationResult, String> {
+    set_overlay(shell, &views, Overlay::Downloads, request_id, open, bounds).await
+}
+
+async fn set_overlay(
+    shell: Webview,
+    views: &ServiceViews,
+    overlay: Overlay,
+    request_id: u64,
+    open: bool,
+    bounds: ContentBounds,
+) -> Result<ActivationResult, String> {
     let mut session = views.session.lock().await;
     let bounds = session.update_bounds(bounds)?;
-    Ok(session.activation.set_settings(request_id, open, |active| {
-        if let Some(view) = service_view(shell.app_handle(), active) {
-            if open {
-                view.hide()
-            } else {
-                show_view(&view, None, bounds)
+    Ok(session
+        .activation
+        .set_overlay(request_id, overlay, open, |active, target| {
+            if let Some(view) = service_view(shell.app_handle(), active) {
+                if target.is_some() {
+                    view.hide()
+                } else {
+                    show_view(&view, None, bounds)
+                }
+                .map_err(|error| format!("Could not change the view. {error}"))?;
             }
-            .map_err(|error| format!("Could not change the Settings view. {error}"))?;
-        }
-        if open {
-            let _ = focus_if_foreground(&shell);
-        }
-        set_caption(
-            &shell,
-            if open {
-                Some("Settings")
-            } else {
-                active.map(|id| id.spec().name)
-            },
-        );
-        Ok(())
-    }))
+            if target.is_some() {
+                let _ = focus_if_foreground(&shell);
+            }
+            set_caption(
+                &shell,
+                match target {
+                    Some(Overlay::Settings) => Some("Settings"),
+                    Some(Overlay::Downloads) => Some("Downloads"),
+                    None => active.map(|id| id.spec().name),
+                },
+            );
+            Ok(())
+        }))
 }
 
 fn set_caption(shell: &Webview, pane: Option<&str>) {
@@ -275,6 +299,7 @@ fn ensure_loaded(
         .data_directory(data_directory.clone())
         .focused(false)
         .devtools(false)
+        .on_download(crate::downloads::handler(app.clone(), service_id))
         .on_new_window(service_popup_handler(
             app.clone(),
             service_id,
@@ -488,6 +513,7 @@ fn open_service_popup(
         .data_directory(profile.to_path_buf())
         .devtools(false)
         .on_navigation(work_navigation)
+        .on_download(crate::downloads::handler(app.clone(), service))
         .on_new_window(service_popup_handler(
             app.clone(),
             service,
@@ -570,8 +596,8 @@ pub async fn set_content_bounds(
 ) -> Result<(), String> {
     let mut session = views.session.lock().await;
     let bounds = session.update_bounds(bounds)?;
-    if let Some(webview) =
-        service_view(&app, session.activation.active).filter(|_| !session.activation.settings_open)
+    if let Some(webview) = service_view(&app, session.activation.active)
+        .filter(|_| session.activation.overlay.is_none())
     {
         webview
             .set_bounds(bounds)

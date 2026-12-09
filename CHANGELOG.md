@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.0
+
+- Added in-app downloads. Files from every service view and service popup save to the Windows Downloads folder instead of doing nothing.
+- Added a Downloads button to the rail, with a badge for downloads in progress, and a Downloads pane listing each file's service and state, with Open, Show in folder, Remove and Clear finished.
+- Added a toast when a download finishes. Clicking it opens the file, or opens the pane for a failed download.
+- File names are cleaned for Windows and numbered when already taken (`file (1).pdf`). The Downloads folder is created if missing. blob: and data: downloads are supported.
+- Executable files are only shown in their folder and never opened. Paths are looked up in the backend by download id.
+- Download history is saved to `downloads.json` in the app data folder and survives a restart.
+- Settings and Downloads now share one overlay model in the shell. **Esc** closes either pane.
+- Covered by new unit tests. Live verification in signed-in Gmail, Slack, Discord and WhatsApp is pending.
+
 ## v0.2.1
 
 - Open deliberate external web links in the Windows default browser, including Drive share links and links whose popups receive a URL after opening.

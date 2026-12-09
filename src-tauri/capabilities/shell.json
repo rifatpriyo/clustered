@@ -1,6 +1,6 @@
 {
   "identifier": "shell",
-  "description": "Allow the local shell to switch service views and manage app settings.",
+  "description": "Allow the local shell to switch service views, manage app settings and manage downloads.",
   "local": true,
   "webviews": ["shell"],
   "permissions": [
@@ -17,6 +17,12 @@
     "allow-set-preload-chat",
     "allow-startup-registration",
     "allow-set-startup-registration",
+    "allow-set-downloads-open",
+    "allow-list-downloads",
+    "allow-open-download",
+    "allow-reveal-download",
+    "allow-remove-download",
+    "allow-clear-finished-downloads",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

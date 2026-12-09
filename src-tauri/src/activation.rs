@@ -1,15 +1,24 @@
 // Latest-request activation adapted from Cloister's src-tauri/src/runtime/activation.rs.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::services::Service;
+
+/// A local shell pane drawn over the content area. While one is open the
+/// active service view is hidden, because native children cover the shell.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Overlay {
+    Settings,
+    Downloads,
+}
 
 #[derive(Default)]
 pub struct Activation {
     latest_request: u64,
     pub active: Option<Service>,
-    pub settings_open: bool,
+    pub overlay: Option<Overlay>,
 }
 
 #[derive(Debug, Serialize)]
@@ -17,6 +26,7 @@ pub struct Activation {
 pub struct ActivationResult {
     pub active: Option<Service>,
     pub settings_open: bool,
+    pub downloads_open: bool,
     pub error: Option<String>,
 }
 
@@ -32,23 +42,49 @@ impl Activation {
     pub fn current(&self) -> ActivationResult {
         ActivationResult {
             active: self.active,
-            settings_open: self.settings_open,
+            settings_open: self.overlay == Some(Overlay::Settings),
+            downloads_open: self.overlay == Some(Overlay::Downloads),
             error: None,
         }
     }
 
-    pub fn set_settings(
+    #[cfg(test)]
+    fn set_settings(
         &mut self,
         request_id: u64,
         open: bool,
         update: impl FnOnce(Option<Service>) -> Result<(), String>,
     ) -> ActivationResult {
-        if !self.request(request_id) || self.settings_open == open {
+        self.set_overlay(request_id, Overlay::Settings, open, |active, _| {
+            update(active)
+        })
+    }
+
+    /// Opens `overlay`, or closes it if it is the open one. Closing an overlay
+    /// that is not open leaves the current one in place.
+    pub fn set_overlay(
+        &mut self,
+        request_id: u64,
+        overlay: Overlay,
+        open: bool,
+        update: impl FnOnce(Option<Service>, Option<Overlay>) -> Result<(), String>,
+    ) -> ActivationResult {
+        if !self.request(request_id) {
             return self.current();
         }
-        match update(self.active) {
+        let target = if open {
+            Some(overlay)
+        } else if self.overlay == Some(overlay) {
+            None
+        } else {
+            self.overlay
+        };
+        if target == self.overlay {
+            return self.current();
+        }
+        match update(self.active, target) {
             Ok(()) => {
-                self.settings_open = open;
+                self.overlay = target;
                 self.current()
             }
             Err(error) => self.failed(error),
@@ -69,7 +105,7 @@ impl Activation {
         match show(self.active) {
             Ok(()) => {
                 self.active = Some(service);
-                self.settings_open = false;
+                self.overlay = None;
                 self.current()
             }
             Err(error) => self.failed(error),
@@ -228,5 +264,30 @@ mod tests {
         let opened = activation.finish(4, Discord, |_| Ok(()));
         assert!(!opened.settings_open);
         assert_eq!(opened.active, Some(Discord));
+    }
+
+    #[test]
+    fn downloads_replaces_settings_and_closing_settings_keeps_downloads() {
+        let mut activation = Activation::default();
+        activation.request(1);
+        activation.finish(1, Telegram, |_| Ok(()));
+        assert!(activation.set_settings(2, true, |_| Ok(())).settings_open);
+
+        let downloads = activation.set_overlay(3, Overlay::Downloads, true, |active, target| {
+            assert_eq!(active, Some(Telegram));
+            assert_eq!(target, Some(Overlay::Downloads));
+            Ok(())
+        });
+        assert!(downloads.downloads_open && !downloads.settings_open);
+
+        let unchanged = activation.set_settings(4, false, |_| panic!("Downloads closed"));
+        assert!(unchanged.downloads_open);
+
+        let restored = activation.set_overlay(5, Overlay::Downloads, false, |_, target| {
+            assert_eq!(target, None);
+            Ok(())
+        });
+        assert!(!restored.downloads_open && !restored.settings_open);
+        assert_eq!(restored.active, Some(Telegram));
     }
 }

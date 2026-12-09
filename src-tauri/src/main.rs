@@ -3,6 +3,7 @@
 mod activation;
 mod chrome;
 mod desktop;
+mod downloads;
 mod links;
 mod notifications;
 mod profile;
@@ -20,6 +21,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             startup::second_launch(app, args);
         }))
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([startup::MINIMIZED_FLAG])
@@ -29,11 +31,13 @@ fn main() {
         .manage(startup::LaunchState::new(minimized))
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
+        .manage(downloads::Downloads::default())
         .setup(move |app| {
             if let Some(window) = app.get_window("shell") {
                 chrome::style_caption(&window);
             }
             notifications::setup(app);
+            downloads::setup(app.handle());
             let tray_available = desktop::setup(app);
             startup::ready(app.handle(), tray_available);
             if minimized && tray_available {
@@ -46,6 +50,7 @@ fn main() {
             webviews::shell_state,
             webviews::activate_service,
             webviews::set_settings_open,
+            webviews::set_downloads_open,
             webviews::set_content_bounds,
             chrome::set_rail_tooltip,
             unread::sync_unread,
@@ -55,7 +60,12 @@ fn main() {
             desktop::set_close_to_tray,
             desktop::set_preload_chat,
             startup::startup_registration,
-            startup::set_startup_registration
+            startup::set_startup_registration,
+            downloads::list_downloads,
+            downloads::open_download,
+            downloads::reveal_download,
+            downloads::remove_download,
+            downloads::clear_finished_downloads
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Messaging")

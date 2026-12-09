@@ -3,18 +3,29 @@
   import { serviceIcon, type Service, type ServiceId } from '../shell';
 
   let {
-    services, active, opening, unread, settingsOpen, select, toggleSettings,
+    services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
+    select, toggleSettings, toggleDownloads,
   }: {
     services: Service[];
     active: ServiceId | null;
     opening: ServiceId | null;
     unread: Partial<Record<ServiceId, string | null>>;
     settingsOpen: boolean;
+    downloadsOpen: boolean;
+    activeDownloads: number;
     select: (service: Service) => void;
     toggleSettings: () => void;
+    toggleDownloads: () => void;
   } = $props();
 
+  let downloadsLabel = $derived.by(() => {
+    const action = downloadsOpen ? 'Close Downloads' : 'Downloads';
+    if (!activeDownloads) return action;
+    return `${action}, ${activeDownloads} in progress`;
+  });
+
   let gear: HTMLButtonElement;
+  let downloads: HTMLButtonElement;
   type TooltipAnchor = { button: HTMLButtonElement; text: string };
   let hovered: TooltipAnchor | undefined;
   let focused: TooltipAnchor | undefined;
@@ -22,6 +33,10 @@
 
   export function focusSettings() {
     gear.focus();
+  }
+
+  export function focusDownloads() {
+    downloads.focus();
   }
 
   function sendTooltip(tooltip: { text: string; x: number; y: number } | null) {
@@ -70,7 +85,7 @@
       {@const badge = unread[service.id]}
       <button
         type="button"
-        aria-current={!settingsOpen && active === service.id ? 'true' : undefined}
+        aria-current={!settingsOpen && !downloadsOpen && active === service.id ? 'true' : undefined}
         aria-busy={opening === service.id}
         aria-label={badge ? `${service.name}, ${badge} unread` : service.name}
         onpointerenter={(event) => hover(event, service.name)}
@@ -86,6 +101,24 @@
       </button>
     {/each}
   </div>
+  <button
+    class="downloads"
+    type="button"
+    aria-current={downloadsOpen ? 'true' : undefined}
+    aria-expanded={downloadsOpen}
+    aria-label={downloadsLabel}
+    bind:this={downloads}
+    onpointerenter={(event) => hover(event, downloadsLabel)}
+    onpointerleave={() => { hovered = undefined; updateTooltip(); }}
+    onfocus={(event) => focus(event, downloadsLabel)}
+    onblur={() => { focused = undefined; updateTooltip(); }}
+    onclick={() => { dismissTooltip(); toggleDownloads(); }}
+  >
+    <img src={serviceIcon('downloads')} alt="" draggable="false" />
+    {#if activeDownloads}
+      <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
+    {/if}
+  </button>
   <button
     class="gear"
     type="button"
@@ -162,8 +195,8 @@
   }
 
   img { width: 26px; height: 26px; }
-  .gear { margin-top: auto; }
-  .gear img { width: 22px; height: 22px; }
+  .downloads { margin-top: auto; }
+  .gear img, .downloads img { width: 22px; height: 22px; }
 
   .badge {
     position: absolute;
