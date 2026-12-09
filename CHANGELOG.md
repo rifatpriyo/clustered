@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: interface revamp
+
+- Rebuilt the shell interface with shadcn-svelte components on Tailwind CSS v4 and Lucide icons. Fonts and icons are bundled locally.
+- Added Graphite, Lamplight, Midnight and Paper themes and a Match Windows option, chosen in Settings → Appearance with live previews. The choice is saved in `appearance.json`, applied before the window is shown, and recolours the native title bar and window background. Service pages are not affected.
+- Redesigned the rail with clear hover, pressed, selected, opening and focus states, ringed unread badges and a saving ring on Downloads.
+- Errors now appear as an alert above the content with a Retry button. The download strip gained Open, Show in folder or Show downloads, and its 8 second countdown pauses on hover or focus.
+- Added a start screen with all eight services and a spinner while a service opens.
+- Reorganised Settings into Appearance, Windows startup and tray, Services and About. Switches update at once and roll back on failure.
+- Downloads are grouped by day with file-type icons, relative times, a row menu and a program badge. Focus returns to the heading when rows are removed, and Esc in a menu closes only the menu.
+- Added `pnpm test` (Vitest) with contrast checks for every theme, and Rust tests for theme persistence.
+- Verified under the production CSP in Microsoft Edge and in a custom-protocol build of the app. Signed-in service checks, and a Windows high contrast pass on real hardware, are pending.
+
 ## v0.3.0
 
 - Added in-app downloads. Files from every service view and service popup save to the Windows Downloads folder instead of doing nothing.

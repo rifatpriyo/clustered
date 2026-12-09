@@ -185,6 +185,9 @@
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
+    // Esc inside a menu closes only the menu, not the pane behind it.
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.defaultPrevented || target?.closest('[role="menu"], [data-slot="dropdown-menu-content"]')) return;
     const open = (['settings', 'downloads'] as const).find(overlayOpen);
     if (open) {
       event.preventDefault();

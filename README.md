@@ -1,9 +1,49 @@
 ﻿<div align="center">
   <h1>Messaging v0.3.0</h1>
   <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
-  <p><a href="#whats-new-in-v030">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
+  <p><a href="#whats-new-a-new-look-and-themes">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
 </div>
+
+## What's new: a new look and themes
+
+> Unreleased. This lands on top of v0.3.0 and does not change the version number.
+
+Everything Messaging draws itself has been redesigned: the rail, the notice strip, the empty and loading states, Settings and Downloads. Service pages are untouched and keep their own appearance.
+
+### 🎨 Five ways to look
+
+| Theme | Feel |
+| --- | --- |
+| **Match Windows** | Follows your Windows light or dark mode, switching live when Windows does |
+| **Graphite** | Charcoal and mint, the original look |
+| **Lamplight** | Warm graphite, amber controls, soft ivory text |
+| **Midnight** | Deep navy, sky accent |
+| **Paper** | Warm ivory, terracotta accent |
+
+Pick one under **Settings → Appearance**. Each option shows a live miniature of the shell in that theme. The choice applies instantly, recolours the native Windows title bar, is saved between launches, and loads before the window appears, so there is no flash of the wrong theme. Switching never reloads a service.
+
+### ✨ A calmer, clearer shell
+
+| Area | What changed |
+| --- | --- |
+| **Rail** | Clear hover, pressed, selected and focus states, a ring while a service opens, unread badges with a cut-out ring, and a progress ring on Downloads while files are saving. |
+| **Notices** | Errors appear above the page with a **Retry** button that repeats the failed action. The download strip has **Open**, **Show in folder** or **Show downloads**, and pauses its 8 second countdown while you hover or focus it. |
+| **Start screen** | With nothing selected, a grid of all eight services. Opening a service shows a spinner until its page appears. |
+| **Settings** | Cards for Appearance, Windows startup and tray, Services and About. Switches respond instantly and roll back if saving fails. |
+| **Downloads** | Grouped under Today, Yesterday and Earlier, with file-type icons, relative times, a menu for **Show in folder** and **Remove from list**, and a clear badge on programs, which only ever open in their folder. |
+
+Every pane works from a 520 px window to a full-screen 1920 px one. Everything is reachable by keyboard with a visible focus ring, and it respects Windows high contrast and reduced-motion settings.
+
+<details>
+<summary><strong>Under the hood</strong></summary>
+
+- Built with [shadcn-svelte](https://www.shadcn-svelte.com/) components on Tailwind CSS v4, with [Lucide](https://lucide.dev/) icons. Fonts and icons are bundled, with nothing loaded from the web.
+- Themes are token sets on `<html data-theme>`, defined once in `src/app.css`. Components never use raw colours.
+- Rust stores the choice in `appearance.json`. A missing or unknown value falls back to Graphite without touching other settings.
+- `pnpm test` runs Vitest. It checks every theme's text, control and focus contrast and confirms that the native title bar colours match the CSS.
+
+</details>
 
 ## What's new in v0.3.0
 
@@ -56,6 +96,7 @@ flowchart LR
 - **Sign in on the provider's page.** Messaging uses the official websites in WebView2 and requires no developer account, API key, or OAuth client file. Google may limit sign-in in embedded browsers. [Google Account Help](https://support.google.com/accounts/answer/7675428)
 - **Switch freely.** Service pages stay loaded while you move between them or open Settings. A valid provider session can survive a full app restart.
 - **Choose what runs in the background.** Use **Close to system tray** to keep Messaging running when the window closes. The tray menu offers **Show window** and **Quit**. **Start in the tray when I sign in to Windows** controls Windows startup, and **Load at sign-in** chooses the services preloaded during that quiet launch.
+- **Make it yours.** Choose Match Windows, Graphite, Lamplight, Midnight or Paper in **Settings → Appearance**.
 - **Download files in place.** Downloads save to your Windows Downloads folder. The rail's download button lists them, and you can open or show each one from there.
 - **Opt in to alerts.** Eligible website notifications show a generic Windows banner. Selecting it restores Messaging and opens the originating service. Delivery depends on the service and Windows notification settings.
 
@@ -72,6 +113,7 @@ Run the checks and package the x64 Windows installer from the repository root.
 
 ```powershell
 pnpm check
+pnpm test
 pnpm build
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
