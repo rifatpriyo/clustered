@@ -239,7 +239,6 @@
         <div class="group about">
           <p class="app-name">Messaging{version ? ` ${version}` : ''}</p>
           <p>Eight messaging, mail and classroom services in one Windows window.</p>
-          <p>Based on Cloister by Muntahi Safwan, used under the MIT License.</p>
         </div>
       </section>
     </div>

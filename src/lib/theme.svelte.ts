@@ -1,5 +1,5 @@
-// Theme choice, resolution and persistence. The structure follows Cloister's
-// src/lib/theme.ts, but Rust stores the choice and this file only applies it.
+// Theme choice, resolution and persistence. Rust stores the choice and this
+// file applies it to the shell.
 import { invoke } from '@tauri-apps/api/core';
 
 export const THEMES = ['graphite', 'lamplight', 'midnight', 'paper'] as const;

@@ -1,4 +1,4 @@
-// Profile naming reused from Cloister's src-tauri/src/services/profile.rs.
+// Profile folder naming for each service's browser data.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 /// Name of a service's persistent browser data folder.

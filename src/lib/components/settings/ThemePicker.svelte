@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Picker layout and live previews follow the idea of Cloister's ThemePicker.svelte.
+  // Theme picker: one radio card per theme, each with a live preview.
   import { RadioGroup as RadioGroupPrimitive } from 'bits-ui';
   import CheckIcon from '@lucide/svelte/icons/check';
   import { RadioGroup } from '$lib/components/ui/radio-group';

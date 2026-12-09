@@ -52,7 +52,7 @@
 	--destructive: #ffd0bd;
 }
 
-/* Lamplight adapts the colours of Cloister's "Quiet Room" theme (MIT). See LICENSE-CLOISTER. */
+/* Lamplight: a warm, low-light dark theme with amber accents. */
 [data-theme='lamplight'] {
 	color-scheme: dark;
 	--background: #121110;

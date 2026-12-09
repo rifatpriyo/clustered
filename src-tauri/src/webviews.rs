@@ -1,5 +1,4 @@
-// Child creation, visibility and focus adapted from Cloister's src-tauri/src/runtime/webviews.rs.
-// Bounds placement is adapted from its src-tauri/src/platform/mod.rs.
+// Service webview creation, visibility, focus and bounds placement.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use serde::{Deserialize, Serialize};
