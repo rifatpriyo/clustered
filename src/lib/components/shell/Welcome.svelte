@@ -1,0 +1,96 @@
+<script lang="ts">
+  import { Spinner } from '$lib/components/ui/spinner';
+  import { serviceIcon, type Service } from '$lib/shell';
+
+  // Shown only while no service page covers the content area.
+  let { services, opening, select }: { services: Service[]; opening: Service | null; select: (service: Service) => void } = $props();
+</script>
+
+{#if opening}
+  <div class="opening" role="status">
+    <Spinner class="size-5 text-primary" aria-hidden="true" />
+    <span>Opening {opening.name}…</span>
+  </div>
+{:else}
+  <section class="welcome" aria-labelledby="welcome-heading">
+    <h1 id="welcome-heading">Pick a service to get started</h1>
+    <p>Each service keeps its own sign-in. Switch freely from the rail on the left.</p>
+    <ul class="grid">
+      {#each services as service (service.id)}
+        <li>
+          <button type="button" class="service" onclick={() => select(service)}>
+            <img src={serviceIcon(service.id)} alt="" width="32" height="32" draggable="false" />
+            <span>{service.name}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+<style>
+  .opening {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted-foreground);
+  }
+  .welcome {
+    width: min(100%, 600px);
+    padding: 32px 20px;
+    text-align: center;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 620;
+    letter-spacing: -0.02em;
+  }
+  p {
+    margin: 6px 0 24px;
+    color: var(--muted-foreground);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .service {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 16px 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--foreground);
+    font: inherit;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--motion-ease),
+      border-color var(--duration-fast) var(--motion-ease),
+      transform var(--duration-fast) var(--motion-ease);
+  }
+  .service img { width: 32px; height: 32px; object-fit: contain; }
+  .service:hover { background: var(--accent); border-color: var(--selected-border); }
+  .service:active { transform: scale(0.97); }
+  .service span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .service:active { transform: none; }
+  }
+  @media (forced-colors: active) {
+    .service { border-color: ButtonBorder; }
+  }
+</style>
