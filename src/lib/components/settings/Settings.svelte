@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { getVersion } from '@tauri-apps/api/app';
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
+  import { Label } from '$lib/components/ui/label';
+  import { Switch } from '$lib/components/ui/switch';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
   import ThemePicker from './ThemePicker.svelte';
 
@@ -21,6 +24,12 @@
   let preloadError = $state('');
   let startup = $state<StartupRegistration>();
   let startupBusy = $state(false);
+  let version = $state('');
+
+  let configurable = $derived(
+    services.filter((service): service is Extract<Service, { supportsPreferences: true }> => service.supportsPreferences),
+  );
+  let unconfigurable = $derived(services.filter((service) => !service.supportsPreferences).map((service) => service.name));
 
   onMount(() => {
     void invoke<AlertSettings>('desktop_alerts').then((settings) => {
@@ -35,6 +44,7 @@
     }).catch(() => {
       trayError = 'Could not load the window setting.';
     });
+    void getVersion().then((value) => (version = value)).catch(() => {});
   });
 
   $effect(() => {
@@ -45,72 +55,74 @@
     heading?.focus({ preventScroll: true });
   });
 
-  async function setDesktopAlert(serviceId: ConfigurableServiceId, input: HTMLInputElement) {
-    const enabled = input.checked;
+  // Switches update at once and roll back if saving fails. A busy switch ignores clicks.
+  async function setDesktopAlert(serviceId: ConfigurableServiceId, enabled: boolean) {
+    if (savingAlerts || loadingAlerts) return;
+    const previous = !!alerts[serviceId];
+    alerts[serviceId] = enabled;
     savingAlerts = true;
     alertError = '';
     try {
       await invoke('set_desktop_alert', { serviceId, enabled });
-      alerts[serviceId] = enabled;
     } catch {
-      input.checked = !!alerts[serviceId];
+      alerts[serviceId] = previous;
       alertError = 'Could not save your desktop alert setting.';
     } finally {
       savingAlerts = false;
     }
   }
 
-  async function setCloseToTray(input: HTMLInputElement) {
-    if (!tray) return;
-    const enabled = input.checked;
+  async function setCloseToTray(enabled: boolean) {
+    if (!tray || savingTray) return;
+    const previous = tray.closeToTray;
+    tray.closeToTray = enabled;
     savingTray = true;
     trayError = '';
     try {
       await invoke('set_close_to_tray', { enabled });
-      tray.closeToTray = enabled;
     } catch {
-      input.checked = tray.closeToTray;
+      tray.closeToTray = previous;
       trayError = 'Could not save the window setting.';
     } finally {
       savingTray = false;
     }
   }
 
-  async function syncStartupRegistration(input?: HTMLInputElement) {
+  async function syncStartupRegistration(enabled?: boolean) {
     if (startupBusy) return;
     startupBusy = true;
+    if (enabled !== undefined && startup) startup = { ...startup, enabled };
     try {
-      startup = input
-        ? await invoke<StartupRegistration>('set_startup_registration', { enabled: input.checked })
+      startup = enabled !== undefined
+        ? await invoke<StartupRegistration>('set_startup_registration', { enabled })
         : await invoke<StartupRegistration>('startup_registration');
     } catch {
-      const actual = input
+      const actual = enabled !== undefined
         ? await invoke<StartupRegistration>('startup_registration').catch(() => null)
         : null;
       startup = {
         enabled: actual?.enabled ?? null,
-        error: input
+        error: enabled !== undefined
           ? 'Could not change startup registration. Check Windows Settings > Apps > Startup, then retry.'
           : 'Could not read startup registration. Reopen Settings to retry.',
       };
     } finally {
-      if (input) input.checked = startup?.enabled === true;
       startupBusy = false;
     }
   }
 
-  async function setPreloadChat(serviceId: ConfigurableServiceId, input: HTMLInputElement) {
+  async function setPreloadChat(serviceId: ConfigurableServiceId, enabled: boolean) {
     if (!tray || savingPreload) return;
-    const enabled = input.checked;
+    const previous = tray.preloadChats;
+    tray.preloadChats = enabled
+      ? [...previous.filter((id) => id !== serviceId), serviceId]
+      : previous.filter((id) => id !== serviceId);
     savingPreload = true;
     preloadError = '';
     try {
       await invoke('set_preload_chat', { serviceId, enabled });
-      tray.preloadChats = enabled
-        ? [...tray.preloadChats, serviceId]
-        : tray.preloadChats.filter((id) => id !== serviceId);
     } catch {
-      input.checked = tray.preloadChats.includes(serviceId);
+      tray.preloadChats = previous;
       preloadError = 'Could not save the load at sign-in setting.';
     } finally {
       savingPreload = false;
@@ -119,214 +131,240 @@
 </script>
 
 {#if open}
-  <div class="settings">
-    <div class="settings-inner">
+  <div class="pane">
+    <div class="pane-inner">
       <h1 tabindex="-1" bind:this={heading}>Settings</h1>
 
-      <section aria-labelledby="appearance-settings">
-        <h2 id="appearance-settings">Appearance</h2>
-        <ThemePicker labelledby="appearance-settings" />
+      <section aria-labelledby="appearance-heading">
+        <header>
+          <h2 id="appearance-heading">Appearance</h2>
+          <p>Colours for the rail, panes and window caption. Service pages keep their own look.</p>
+        </header>
+        <div class="group glass">
+          <ThemePicker labelledby="appearance-heading" />
+        </div>
       </section>
 
-      <section aria-labelledby="windows-settings">
-        <h2 id="windows-settings">Windows startup and tray</h2>
+      <section aria-labelledby="windows-heading">
+        <header>
+          <h2 id="windows-heading">Windows startup and tray</h2>
+          <p>Choose what happens when you close the window or sign in to Windows.</p>
+        </header>
         <div class="group">
-          <label class="global-row">
-            <span>Close to system tray</span>
-            <input type="checkbox" role="switch"
-              checked={tray?.trayAvailable && tray.closeToTray}
+          <div class="row">
+            <div class="text">
+              <Label for="close-to-tray">Close to system tray</Label>
+              <p id="close-to-tray-help">
+                {#if tray && !tray.trayAvailable}
+                  System tray unavailable
+                {:else}
+                  Messaging keeps running in the tray when you close the window.
+                {/if}
+              </p>
+            </div>
+            <Switch id="close-to-tray" aria-describedby="close-to-tray-help"
+              bind:checked={() => !!(tray?.trayAvailable && tray.closeToTray), (value) => void setCloseToTray(value)}
               disabled={!tray?.trayAvailable}
-              aria-disabled={savingTray || undefined}
-              onclick={(event) => { if (savingTray) event.preventDefault(); }}
-              onchange={(event) => setCloseToTray(event.currentTarget)} />
-          </label>
-          <label class="global-row">
-            <span>Start in the tray when I sign in to Windows</span>
-            <input type="checkbox" role="switch"
-              checked={startup?.enabled === true}
+              aria-disabled={savingTray || undefined} />
+          </div>
+          <div class="row">
+            <div class="text">
+              <Label for="start-in-tray">Start in the tray when I sign in to Windows</Label>
+              <p id="start-in-tray-help">Opens quietly at sign-in and loads the services you choose below.</p>
+            </div>
+            <Switch id="start-in-tray" aria-describedby="start-in-tray-help"
+              bind:checked={() => startup?.enabled === true, (value) => void syncStartupRegistration(value)}
               disabled={startup?.enabled == null}
-              aria-disabled={startupBusy || undefined}
-              onclick={(event) => { if (startupBusy) event.preventDefault(); }}
-              onchange={(event) => syncStartupRegistration(event.currentTarget)} />
-          </label>
+              aria-disabled={startupBusy || undefined} />
+          </div>
         </div>
         {#if trayError}
-          <p class="error" role="alert">{trayError}</p>
-        {:else if tray && !tray.trayAvailable}
-          <p>System tray unavailable</p>
+          <p class="message error" role="alert">{trayError}</p>
         {/if}
         {#if startup?.error}
-          <p class="error" role="alert">{startup.error}</p>
+          <p class="message error" role="alert">{startup.error}</p>
         {/if}
       </section>
 
-      <section aria-labelledby="service-settings">
-        <h2 id="service-settings">Services</h2>
+      <section aria-labelledby="services-heading" class="services">
+        <header>
+          <h2 id="services-heading">Services</h2>
+          <p>Selected services load when Messaging starts at Windows sign-in.</p>
+        </header>
         <div class="group">
           <div class="service-row columns" aria-hidden="true">
             <span>Service</span>
             <span>Load at sign-in</span>
             <span>Desktop alerts</span>
           </div>
-          {#each services as service (service.id)}
-            {#if service.supportsPreferences}
-              {@const id = service.id}
-              <div class="service-row">
-                <span class="service-name">
-                  <img src={serviceIcon(id)} alt="" width="20" height="20" />
-                  {service.name}
-                </span>
-                <label class="service-option">
-                  <span aria-hidden="true">Load at sign-in</span>
-                  <input type="checkbox" role="switch" aria-label={`${service.name}, Load at sign-in`}
-                    checked={tray?.preloadChats.includes(id) ?? false}
-                    disabled={!tray}
-                    aria-disabled={savingPreload || undefined}
-                    onclick={(event) => { if (savingPreload) event.preventDefault(); }}
-                    onchange={(event) => setPreloadChat(id, event.currentTarget)} />
-                </label>
-                <label class="service-option">
-                  <span aria-hidden="true">Desktop alerts</span>
-                  <input type="checkbox" role="switch" aria-label={`${service.name}, Desktop alerts`}
-                    checked={!!alerts[id]} disabled={loadingAlerts}
-                    aria-disabled={savingAlerts || undefined}
-                    onclick={(event) => { if (savingAlerts) event.preventDefault(); }}
-                    onchange={(event) => setDesktopAlert(id, event.currentTarget)} />
-                </label>
-              </div>
-            {/if}
+          {#each configurable as service (service.id)}
+            {@const id = service.id}
+            <div class="service-row">
+              <span class="service-name">
+                <img src={serviceIcon(id)} alt="" width="20" height="20" />
+                {service.name}
+              </span>
+              <span class="service-option">
+                <span class="option-label" aria-hidden="true">Load at sign-in</span>
+                <Switch aria-label={`${service.name}, Load at sign-in`}
+                  bind:checked={() => tray?.preloadChats.includes(id) ?? false, (value) => void setPreloadChat(id, value)}
+                  disabled={!tray}
+                  aria-disabled={savingPreload || undefined} />
+              </span>
+              <span class="service-option">
+                <span class="option-label" aria-hidden="true">Desktop alerts</span>
+                <Switch aria-label={`${service.name}, Desktop alerts`}
+                  bind:checked={() => !!alerts[id], (value) => void setDesktopAlert(id, value)}
+                  disabled={loadingAlerts}
+                  aria-disabled={savingAlerts || undefined} />
+              </span>
+            </div>
           {/each}
         </div>
         {#if preloadError}
-          <p class="error" role="alert">{preloadError}</p>
+          <p class="message error" role="alert">{preloadError}</p>
         {/if}
         {#if alertError}
-          <p class="error" role="alert">{alertError}</p>
+          <p class="message error" role="alert">{alertError}</p>
         {/if}
-        <p>Selected services load when Messaging starts at Windows sign-in.</p>
+        {#if unconfigurable.length}
+          <p class="message">{unconfigurable.join(' and ')} has no options yet.</p>
+        {/if}
+      </section>
+
+      <section aria-labelledby="about-heading">
+        <header>
+          <h2 id="about-heading">About</h2>
+        </header>
+        <div class="group about">
+          <p class="app-name">Messaging{version ? ` ${version}` : ''}</p>
+          <p>Eight messaging, mail and classroom services in one Windows window.</p>
+          <p>Based on Cloister by Muntahi Safwan, used under the MIT License.</p>
+        </div>
       </section>
     </div>
   </div>
 {/if}
 
 <style>
-  .settings {
+  .pane {
     position: absolute;
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
     background: var(--background);
+    container-type: inline-size;
   }
-  .settings-inner {
-    width: min(100%, 772px);
+  .pane-inner {
+    width: min(100%, var(--pane-width));
     margin-inline: auto;
-    padding: 44px clamp(20px, 5vw, 56px) 48px;
+    padding: 40px clamp(20px, 5vw, 48px) 48px;
   }
   h1 {
-    margin: 0 0 24px;
+    margin: 0 0 28px;
     font-size: 30px;
     font-weight: 620;
     letter-spacing: -0.03em;
     line-height: 1.2;
   }
   h1:focus { outline: none; }
+  section + section { margin-top: 32px; }
+  header { margin-bottom: 10px; }
   h2 {
-    margin: 0 0 8px;
+    margin: 0;
     font-size: 16px;
     font-weight: 600;
     line-height: 1.35;
   }
-  section + section { margin-top: 24px; }
+  header p, .text p, .message, .about p {
+    margin: 2px 0 0;
+    color: var(--muted-foreground);
+    font-size: 13px;
+  }
+  .message { margin-top: 8px; }
+  .error { color: var(--destructive); }
 
   .group {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--card);
   }
-  .global-row, .service-row {
-    min-height: 44px;
-    padding: 8px 16px;
+
+  /* Local glass: one translucent surface over Settings' own background, never over a service. */
+  .glass {
+    padding: 12px;
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent);
   }
-  .global-row, .service-option {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background: color-mix(in srgb, color-mix(in srgb, var(--card) 94%, var(--primary)) 86%, transparent);
+      backdrop-filter: blur(16px) saturate(1.15);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass { background: var(--card); backdrop-filter: none; }
+  }
+
+  .row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    min-height: 56px;
+    padding: 10px 16px;
   }
-  .global-row + .global-row, .service-row + .service-row {
-    border-top: 1px solid var(--border);
-  }
+  .row + .row, .service-row + .service-row { border-top: 1px solid var(--border); }
+  .text { min-width: 0; }
+  .text :global(label) { font-size: 14px; font-weight: 500; }
+
   .service-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) repeat(2, 128px);
     align-items: center;
     gap: 8px;
+    min-height: 48px;
+    padding: 8px 16px;
   }
   .columns {
     min-height: 40px;
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-    background: #272e29;
+    background: var(--accent);
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
   }
   .columns span:not(:first-child) { text-align: center; }
   .service-name {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    min-width: 0;
   }
-  .service-name img { flex: none; }
-  .service-option { justify-content: center; }
-  .service-option span { display: none; }
+  .service-name img { flex: none; width: 20px; height: 20px; }
+  .service-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .option-label { display: none; }
 
-  input {
-    appearance: none;
-    position: relative;
-    flex: none;
-    width: 34px;
-    height: 20px;
-    margin: 0;
-    border: 1px solid #819087;
-    border-radius: 10px;
-    background: #38423b;
-    cursor: pointer;
-  }
-  input::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #d3dbd5;
-  }
-  input:checked {
-    border-color: var(--primary);
-    background: var(--primary);
-  }
-  input:checked::after {
-    background: #19362a;
-    transform: translateX(14px);
-  }
-  input:disabled { opacity: 0.55; cursor: default; }
-  input[aria-disabled='true'] { cursor: wait; }
-  input:hover:not(:disabled) { filter: brightness(1.12); }
-  p { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px; }
-  .error { color: var(--destructive); }
+  .about { padding: 14px 16px; }
+  .about .app-name { margin: 0 0 2px; color: var(--foreground); font-size: 14px; font-weight: 600; }
 
-  @media (max-width: 650px) {
-    .settings-inner { padding-block: 24px; }
+  /* Narrow windows: stack each service's switches under its name. */
+  @container (max-width: 560px) {
+    .pane-inner { padding-block: 24px; }
     .columns { display: none; }
     .columns + .service-row { border-top: 0; }
     .service-row { grid-template-columns: minmax(0, 1fr); padding-block: 12px; }
     .service-name { font-weight: 600; }
-    .service-option { justify-content: space-between; padding-inline-start: 28px; }
-    .service-option span { display: inline; color: var(--muted-foreground); }
+    .service-option { justify-content: space-between; padding-inline-start: 30px; }
+    .option-label { display: inline; color: var(--muted-foreground); font-size: 13px; }
   }
 
   @media (forced-colors: active) {
-    input { appearance: auto; }
-    input::after { display: none; }
+    .glass { background: Canvas; backdrop-filter: none; box-shadow: none; }
+    .group { border-color: CanvasText; }
   }
 </style>

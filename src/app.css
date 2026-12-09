@@ -186,3 +186,34 @@
 		outline-offset: 2px;
 	}
 }
+
+/* High contrast: keep switches, selection and focus visible with system colours. */
+@media (forced-colors: active) {
+	[data-slot='switch'] {
+		border: 1px solid ButtonText;
+		background: ButtonFace;
+		forced-color-adjust: none;
+	}
+	[data-slot='switch'][data-state='checked'] {
+		border-color: Highlight;
+		background: Highlight;
+	}
+	[data-slot='switch-thumb'] {
+		background: ButtonText;
+		forced-color-adjust: none;
+	}
+	[data-slot='switch'][data-state='checked'] [data-slot='switch-thumb'] {
+		background: HighlightText;
+	}
+	:focus-visible {
+		outline-color: Highlight;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition-duration: 1ms !important;
+	}
+}
