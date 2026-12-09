@@ -20,6 +20,8 @@ fn main() {
             "reveal_download",
             "remove_download",
             "clear_finished_downloads",
+            "appearance_settings",
+            "set_theme",
         ]),
     ))
     .expect("failed to build Tauri application metadata");

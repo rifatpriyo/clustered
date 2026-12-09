@@ -52,6 +52,82 @@
 	--destructive: #ffd0bd;
 }
 
+/* Lamplight adapts the colours of Cloister's "Quiet Room" theme (MIT). See LICENSE-CLOISTER. */
+[data-theme='lamplight'] {
+	color-scheme: dark;
+	--background: #121110;
+	--foreground: #ede8e1;
+	--rail: #0e0d0c;
+	--card: #1a1917;
+	--card-foreground: #ede8e1;
+	--popover: #1a1917;
+	--popover-foreground: #ede8e1;
+	--accent: #1f1d1a;
+	--accent-foreground: #ede8e1;
+	--secondary: #1f1d1a;
+	--secondary-foreground: #ede8e1;
+	--selected: #2a2724;
+	--selected-border: #4a3f31;
+	--muted: #2a2724;
+	--muted-foreground: #a39c92;
+	--primary: #f2a33a;
+	--primary-foreground: #1a1206;
+	--ring: #f2a33a;
+	--input: #8a8378;
+	--border: #2a2724;
+	--destructive: #f0a493;
+}
+
+[data-theme='midnight'] {
+	color-scheme: dark;
+	--background: #0f1621;
+	--foreground: #edf3fa;
+	--rail: #101a28;
+	--card: #182536;
+	--card-foreground: #edf3fa;
+	--popover: #182536;
+	--popover-foreground: #edf3fa;
+	--accent: #1d2b3d;
+	--accent-foreground: #edf3fa;
+	--secondary: #1d2b3d;
+	--secondary-foreground: #edf3fa;
+	--selected: #26384e;
+	--selected-border: #3a5270;
+	--muted: #2a3a4e;
+	--muted-foreground: #b5c2d2;
+	--primary: #89c1ff;
+	--primary-foreground: #101b29;
+	--ring: #89c1ff;
+	--input: #7c90a8;
+	--border: #304052;
+	--destructive: #ffb4a8;
+}
+
+[data-theme='paper'] {
+	color-scheme: light;
+	--background: #f7f3eb;
+	--foreground: #29231e;
+	--rail: #eee8de;
+	--card: #fffcf6;
+	--card-foreground: #29231e;
+	--popover: #fffcf6;
+	--popover-foreground: #29231e;
+	--accent: #e9e2d6;
+	--accent-foreground: #29231e;
+	--secondary: #e9e2d6;
+	--secondary-foreground: #29231e;
+	--selected: #ebdcce;
+	--selected-border: #d4bfab;
+	--muted: #e2d9cc;
+	--muted-foreground: #64594f;
+	--primary: #984327;
+	--primary-foreground: #fffcf6;
+	--ring: #984327;
+	--input: #817367;
+	--border: #d9cec1;
+	--destructive: #a3261b;
+}
+
 /* ---------------------------------------------------------------------------
    Tailwind bindings.
    --------------------------------------------------------------------------- */

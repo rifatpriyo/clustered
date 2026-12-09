@@ -7,6 +7,7 @@
   import ServiceRail from '$lib/components/shell/ServiceRail.svelte';
   import Settings from '$lib/components/settings/Settings.svelte';
   import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
+  import { theme } from '$lib/theme.svelte';
 
   type ShellState = { selection: Selection; services: Service[] };
   type UnreadUpdate = { serviceId: ServiceId; count: string | null };
@@ -73,7 +74,7 @@
 
   onMount(() => {
     let disposed = false;
-    const cleanup: (() => void)[] = [];
+    const cleanup: (() => void)[] = [theme.start()];
 
     function track(unlisten: () => void) {
       if (disposed) unlisten();

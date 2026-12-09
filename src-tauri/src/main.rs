@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activation;
+mod appearance;
 mod chrome;
 mod desktop;
 mod downloads;
@@ -12,8 +13,6 @@ mod settings;
 mod startup;
 mod unread;
 mod webviews;
-
-use tauri::Manager;
 
 fn main() {
     let minimized = startup::minimized_launch(std::env::args_os());
@@ -32,10 +31,11 @@ fn main() {
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
         .manage(downloads::Downloads::default())
+        .manage(appearance::Appearance::default())
         .setup(move |app| {
-            if let Some(window) = app.get_window("shell") {
-                chrome::style_caption(&window);
-            }
+            // Colour the caption before the window is first shown.
+            let theme = appearance::load(app.handle());
+            appearance::apply(app.handle(), theme);
             notifications::setup(app);
             downloads::setup(app.handle());
             let tray_available = desktop::setup(app);
@@ -65,7 +65,9 @@ fn main() {
             downloads::open_download,
             downloads::reveal_download,
             downloads::remove_download,
-            downloads::clear_finished_downloads
+            downloads::clear_finished_downloads,
+            appearance::appearance_settings,
+            appearance::set_theme
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Messaging")

@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
+  import ThemePicker from './ThemePicker.svelte';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
   type TraySettings = { closeToTray: boolean; trayAvailable: boolean; preloadChats: ConfigurableServiceId[] };
@@ -121,6 +122,11 @@
   <div class="settings">
     <div class="settings-inner">
       <h1 tabindex="-1" bind:this={heading}>Settings</h1>
+
+      <section aria-labelledby="appearance-settings">
+        <h2 id="appearance-settings">Appearance</h2>
+        <ThemePicker labelledby="appearance-settings" />
+      </section>
 
       <section aria-labelledby="windows-settings">
         <h2 id="windows-settings">Windows startup and tray</h2>
