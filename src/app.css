@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-svelte/tailwind.css";
+
+/* Every theme is dark except Paper. */
+@custom-variant dark (&:where([data-theme=graphite], [data-theme=graphite] *, [data-theme=lamplight], [data-theme=lamplight] *, [data-theme=midnight], [data-theme=midnight] *));
+
+/* ---------------------------------------------------------------------------
+   Non-colour tokens. Layout, motion and stacking live here and nowhere else.
+   --------------------------------------------------------------------------- */
+:root {
+	--rail-width: 64px;
+	--tile-size: 44px;
+	--rail-icon: 26px;
+	--rail-glyph: 21px;
+	--radius: 10px;
+	--pane-width: 720px;
+	--duration-fast: 120ms;
+	--duration: 160ms;
+	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--z-badge: 1;
+	--z-marker: 2;
+}
+
+/* ---------------------------------------------------------------------------
+   Themes. Graphite is also the default before a theme is applied.
+   Components use these tokens only, never raw colours.
+   --------------------------------------------------------------------------- */
+:root,
+[data-theme='graphite'] {
+	color-scheme: dark;
+	--background: #181d1a;
+	--foreground: #f0f3f0;
+	--rail: #171b1a;
+	--card: #202622;
+	--card-foreground: #f0f3f0;
+	--popover: #202622;
+	--popover-foreground: #f0f3f0;
+	--accent: #272e2b;
+	--accent-foreground: #f0f3f0;
+	--secondary: #272e2b;
+	--secondary-foreground: #f0f3f0;
+	--selected: #26362f;
+	--selected-border: #45594e;
+	--muted: #38423b;
+	--muted-foreground: #b8c4bc;
+	--primary: #88dfbc;
+	--primary-foreground: #143026;
+	--ring: #88dfbc;
+	--input: #819087;
+	--border: #384039;
+	--destructive: #ffd0bd;
+}
+
+/* ---------------------------------------------------------------------------
+   Tailwind bindings.
+   --------------------------------------------------------------------------- */
+@theme inline {
+	--font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-rail: var(--rail);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-selected: var(--selected);
+	--color-selected-border: var(--selected-border);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+	--spacing-rail: var(--rail-width);
+	--spacing-tile: var(--tile-size);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+	html,
+	body {
+		height: 100%;
+	}
+	body {
+		margin: 0;
+		overflow: hidden;
+		background: var(--background);
+		color: var(--foreground);
+		font: 14px/1.45 var(--font-sans);
+		-webkit-font-smoothing: auto;
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}

@@ -1,12 +1,12 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { onMount, tick } from 'svelte';
-  import ContentArea from './components/ContentArea.svelte';
-  import Downloads from './components/Downloads.svelte';
-  import ServiceRail from './components/ServiceRail.svelte';
-  import Settings from './components/Settings.svelte';
-  import type { Download, Overlay, Selection, Service, ServiceId } from './shell';
+  import ContentArea from '$lib/components/shell/ContentArea.svelte';
+  import Downloads from '$lib/components/downloads/Downloads.svelte';
+  import ServiceRail from '$lib/components/shell/ServiceRail.svelte';
+  import Settings from '$lib/components/settings/Settings.svelte';
+  import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
 
   type ShellState = { selection: Selection; services: Service[] };
   type UnreadUpdate = { serviceId: ServiceId; count: string | null };
@@ -236,32 +236,6 @@
 </div>
 
 <style>
-  :global(:root) {
-    color-scheme: dark;
-    --chrome: #171b1a;
-    --settings-bg: #181d1a;
-    --surface: #202622;
-    --separator: #384039;
-    --text: #f0f3f0;
-    --muted: #b8c4bc;
-    --accent: #88dfbc;
-    --error: #ffd0bd;
-    --rail-width: 64px;
-    --tile-size: 44px;
-    --control-radius: 10px;
-  }
-  :global(*, *::before, *::after) { box-sizing: border-box; }
-  :global(body) {
-    margin: 0;
-    overflow: hidden;
-    background: var(--settings-bg);
-    color: var(--text);
-    font: 14px/1.45 'Segoe UI', system-ui, sans-serif;
-  }
-  :global(button:focus-visible, input:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .shell {
     display: grid;
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
@@ -275,13 +249,13 @@
   }
   .workspace :global(main) { grid-row: 2; }
   .notices { grid-row: 1; min-width: 0; }
-  .empty { margin: 24px; text-align: center; color: var(--muted); }
+  .empty { margin: 24px; text-align: center; color: var(--muted-foreground); }
   .error {
     margin: 0;
     padding: 8px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--separator);
-    color: var(--error);
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    color: var(--destructive);
     overflow-wrap: anywhere;
   }
   .toast {
@@ -290,11 +264,11 @@
     background: #26362f;
     border-bottom: 1px solid #45594e;
   }
-  .toast[data-state='failed'] { background: var(--surface); border-color: var(--separator); }
+  .toast[data-state='failed'] { background: var(--card); border-color: var(--border); }
   .toast button {
     border: 0;
     background: transparent;
-    color: var(--text);
+    color: var(--foreground);
     font: inherit;
     cursor: pointer;
   }
@@ -313,9 +287,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .toast[data-state='failed'] .toast-main > span:first-child { color: var(--error); }
-  .toast-action { flex: none; color: var(--accent); font-weight: 600; }
-  .toast-close { width: 40px; color: var(--muted); font-size: 18px; }
+  .toast[data-state='failed'] .toast-main > span:first-child { color: var(--destructive); }
+  .toast-action { flex: none; color: var(--primary); font-weight: 600; }
+  .toast-close { width: 40px; color: var(--muted-foreground); font-size: 18px; }
   .toast button:hover { background: rgb(255 255 255 / 0.05); }
   .toast button:focus-visible { outline-offset: -2px; }
 </style>

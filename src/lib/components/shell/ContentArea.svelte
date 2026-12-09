@@ -85,6 +85,6 @@
     min-width: 0;
     min-height: 0;
     place-items: center;
-    background: var(--settings-bg);
+    background: var(--background);
   }
 </style>

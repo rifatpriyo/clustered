@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
-  import { serviceIcon, type Service, type ServiceId } from '../shell';
+  import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
     services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
@@ -144,8 +144,8 @@
     gap: 6px;
     min-height: 0;
     padding-block: 8px;
-    background: var(--chrome);
-    box-shadow: inset -1px 0 var(--separator);
+    background: var(--rail);
+    box-shadow: inset -1px 0 var(--border);
   }
 
   .services {
@@ -173,7 +173,7 @@
     height: var(--tile-size);
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--control-radius);
+    border-radius: var(--radius);
     background: transparent;
     cursor: pointer;
   }
@@ -191,7 +191,7 @@
     left: -11px;
     width: 3px;
     border-radius: 0 2px 2px 0;
-    background: var(--accent);
+    background: var(--primary);
   }
 
   img { width: 26px; height: 26px; }
@@ -205,7 +205,7 @@
     min-width: 16px;
     padding-inline: 3px;
     border-radius: 8px;
-    background: var(--accent);
+    background: var(--primary);
     color: #143026;
     font-size: 10px;
     font-variant-numeric: tabular-nums;

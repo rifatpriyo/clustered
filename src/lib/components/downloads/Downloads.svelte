@@ -1,6 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
-  import { serviceIcon, type Download, type Service } from '../shell';
+  import { serviceIcon, type Download, type Service } from '$lib/shell';
 
   let { open, downloads, services }: { open: boolean; downloads: Download[]; services: Service[] } = $props();
   let heading: HTMLHeadingElement | undefined = $state();
@@ -105,7 +105,7 @@
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
-    background: var(--settings-bg);
+    background: var(--background);
   }
   .downloads-inner {
     width: min(100%, 772px);
@@ -132,9 +132,9 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--separator);
-    border-radius: var(--control-radius);
-    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
   }
   .row {
     display: grid;
@@ -144,7 +144,7 @@
     min-height: 56px;
     padding: 8px 16px;
   }
-  .row + .row { border-top: 1px solid var(--separator); }
+  .row + .row { border-top: 1px solid var(--border); }
 
   .details { display: grid; min-width: 0; }
   .name {
@@ -158,11 +158,11 @@
     align-items: center;
     gap: 4px;
     flex-wrap: wrap;
-    color: var(--muted);
+    color: var(--muted-foreground);
     font-size: 13px;
   }
   .meta img { flex: none; }
-  .row[data-state='failed'] .status { color: var(--error); }
+  .row[data-state='failed'] .status { color: var(--destructive); }
 
   .indicator {
     display: grid;
@@ -178,17 +178,17 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  .row[data-state='done'] svg { stroke: var(--accent); }
+  .row[data-state='done'] svg { stroke: var(--primary); }
   .row[data-state='failed'] svg {
-    stroke: var(--error);
-    border: 1.5px solid var(--error);
+    stroke: var(--destructive);
+    border: 1.5px solid var(--destructive);
     border-radius: 50%;
   }
   .spinner {
     width: 16px;
     height: 16px;
-    border: 2px solid var(--separator);
-    border-top-color: var(--accent);
+    border: 2px solid var(--border);
+    border-top-color: var(--primary);
     border-radius: 50%;
     animation: spin 0.9s linear infinite;
   }
@@ -204,7 +204,7 @@
     border: 1px solid #4b574f;
     border-radius: 8px;
     background: #2a322d;
-    color: var(--text);
+    color: var(--foreground);
     font: inherit;
     font-size: 13px;
     white-space: nowrap;
@@ -213,8 +213,8 @@
   .action:hover:not(:disabled) { background: #323c36; border-color: #66766b; }
   .action:disabled { opacity: 0.5; cursor: default; }
 
-  p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-  .error { margin: 0 0 12px; color: var(--error); overflow-wrap: anywhere; }
+  p { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px; }
+  .error { margin: 0 0 12px; color: var(--destructive); overflow-wrap: anywhere; }
   .empty { margin: 0; }
 
   @media (max-width: 650px) {

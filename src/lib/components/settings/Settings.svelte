@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
-  import { serviceIcon, type ConfigurableServiceId, type Service } from '../shell';
+  import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
   type TraySettings = { closeToTray: boolean; trayAvailable: boolean; preloadChats: ConfigurableServiceId[] };
@@ -209,7 +209,7 @@
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
-    background: var(--settings-bg);
+    background: var(--background);
   }
   .settings-inner {
     width: min(100%, 772px);
@@ -233,9 +233,9 @@
   section + section { margin-top: 24px; }
 
   .group {
-    border: 1px solid var(--separator);
-    border-radius: var(--control-radius);
-    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
   }
   .global-row, .service-row {
     min-height: 44px;
@@ -248,7 +248,7 @@
     gap: 16px;
   }
   .global-row + .global-row, .service-row + .service-row {
-    border-top: 1px solid var(--separator);
+    border-top: 1px solid var(--border);
   }
   .service-row {
     display: grid;
@@ -258,9 +258,9 @@
   }
   .columns {
     min-height: 40px;
-    border-radius: calc(var(--control-radius) - 1px) calc(var(--control-radius) - 1px) 0 0;
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     background: #272e29;
-    color: var(--muted);
+    color: var(--muted-foreground);
     font-size: 13px;
   }
   .columns span:not(:first-child) { text-align: center; }
@@ -296,8 +296,8 @@
     background: #d3dbd5;
   }
   input:checked {
-    border-color: var(--accent);
-    background: var(--accent);
+    border-color: var(--primary);
+    background: var(--primary);
   }
   input:checked::after {
     background: #19362a;
@@ -306,8 +306,8 @@
   input:disabled { opacity: 0.55; cursor: default; }
   input[aria-disabled='true'] { cursor: wait; }
   input:hover:not(:disabled) { filter: brightness(1.12); }
-  p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-  .error { color: var(--error); }
+  p { margin: 8px 0 0; color: var(--muted-foreground); font-size: 13px; }
+  .error { color: var(--destructive); }
 
   @media (max-width: 650px) {
     .settings-inner { padding-block: 24px; }
@@ -316,7 +316,7 @@
     .service-row { grid-template-columns: minmax(0, 1fr); padding-block: 12px; }
     .service-name { font-weight: 600; }
     .service-option { justify-content: space-between; padding-inline-start: 28px; }
-    .service-option span { display: inline; color: var(--muted); }
+    .service-option span { display: inline; color: var(--muted-foreground); }
   }
 
   @media (forced-colors: active) {
