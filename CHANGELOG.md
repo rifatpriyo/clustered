@@ -1,59 +1,108 @@
 # Changelog
 
+Every notable change to Messaging, newest first. Dates are in `YYYY-MM-DD` form.
+
+| Version | Date | Highlights |
+| --- | --- | --- |
+| [v0.3.1](#v031) | 2026-12-10 | Attachments download when clicked · five themes and a redesigned shell |
+| [v0.3.0](#v030) | 2026-12-10 | Downloads inside Messaging, with a Downloads pane and history |
+| [v0.2.1](#v021) | 2026-12-06 | External links open in the default browser |
+| [v0.2.0](#v020) | 2026-12-06 | New shell and Settings pane · Messenger and Gmail |
+| [v0.1.0](#v010) | 2026-12-06 | The first eight-service build |
+
+---
+
 ## v0.3.1
 
-### Attachment downloads
+**2026-12-10** · Attachments download when you click them, and the shell gets a new look.
 
-What was wrong: in v0.3.0, clicking an attachment in Discord did nothing. No window opened, no file was saved, and nothing appeared in Downloads. Two faults caused it, and fixing them exposed two more.
+### 🐛 Fixed: attachments did nothing when clicked
 
-- **Clicks were swallowed.** `tauri-plugin-opener` added a click script to every webview, service views included. It cancelled each `target="_blank"` link and sent an IPC call that service views cannot make, so WebView2 never saw the click. The script is turned off with `open_js_links_on_click(false)`. The shell never used it, and links are routed in `links.rs`.
-- **File windows were refused.** Discord, WhatsApp and Telegram denied every new window to a file host. Each service now has a named list of attachment hosts (`attachment_host`), and `internal_destination` uses that list so the two cannot drift. A deliberate click to an attachment host, or to a `blob:` file created by the service's own page (`same_service_blob`), opens a hidden service popup for every service. The popup is shown only if it displays a document. Scripted popups stay blocked.
-- **Downloads stuck on Saving.** Chromium closes a popup that only fetched a file and hands its download to the page that opened it, so WebView2 never reports the download finishing. Such a popup is now kept hidden until its file arrives at the destination Messaging chose. WebView2 writes to a temporary file and renames it on completion, so the arrival marks the download done, and the popup then closes. If the file never arrives, for example after a network failure, the row is marked failed after six hours, or at the next restart.
-- **A second Downloads panel.** WebView2's built-in Downloads flyout opened over the service when a download was handed back. It is now closed as soon as it opens.
+In v0.3.0, clicking an attachment in Discord did nothing. No window opened, no file was saved, and nothing appeared in Downloads. Two faults caused it, and fixing them uncovered two more.
+
+| What went wrong | How it was fixed |
+| --- | --- |
+| **Clicks were swallowed.** `tauri-plugin-opener` added a click script to every webview, service views included. It cancelled each `target="_blank"` link and sent an IPC call that service views cannot make, so WebView2 never saw the click. | The script is turned off with `open_js_links_on_click(false)`. The shell never used it, and links are routed by `links.rs`. |
+| **File windows were refused.** Discord, WhatsApp and Telegram denied every new window to a file host. | Each service has a named list of attachment hosts (`attachment_host`), which `internal_destination` also uses so the two cannot drift. A deliberate click to an attachment host, or to a `blob:` file created by the service's own page (`same_service_blob`), opens a hidden service popup for every service. The popup is shown only if it displays a document. Scripted popups stay blocked. |
+| **Downloads stuck on Saving.** Chromium closes a popup that only fetched a file and hands the download to the page that opened it, so WebView2 never reports the download finishing. | The popup is kept hidden until its file arrives at the destination Messaging chose. WebView2 writes to a temporary file and renames it on completion, so the arrival marks the download done, and the popup then closes. If the file never arrives, for example after a network failure, the row is marked failed after six hours or at the next restart. |
+| **A second Downloads panel.** WebView2's built-in Downloads flyout opened over the service when a download was handed back. | The flyout is closed as soon as it opens. |
+
+Also in this fix:
+
 - Popups may navigate to their service's own `blob:` files, so WhatsApp's `window.open('')` then `w.location = blobUrl` pattern is no longer cancelled. A pending popup whose first destination is such a file waits for a document or a download instead of closing.
-- Hidden popups wait 60 seconds for a document or download instead of 10 seconds, since WhatsApp decrypts a file before it opens it.
-- How it was found: a trace of every popup, navigation and download decision, which debug builds always print and release builds print when `MESSAGING_DEBUG_LINKS=1` is set, read while clicking attachments in a signed-in Discord. Debug builds also enable DevTools in service views and popups.
-- Checked in signed-in Discord: file names, Download icons, the same file twice and an archive. A Gmail attachment and a WhatsApp document saved from the chat still work. WhatsApp documents that open a window first have not been checked on their own.
-- New unit tests cover `same_service_blob`, `attachment_host`, `file_destination` and popup navigation.
+- Hidden popups wait 60 seconds for a document or download instead of 10, since WhatsApp decrypts a file before it opens it.
 
-### Interface revamp
+**How it was found.** A new trace prints every popup, navigation and download decision. Debug builds always print it, and release builds print it when `MESSAGING_DEBUG_LINKS=1` is set. Reading it while clicking attachments in a signed-in Discord showed each fault in turn. Debug builds also enable DevTools in service views and popups.
+
+**Checked** in signed-in Discord: file names, Download icons, the same file twice and an archive. A Gmail attachment and a WhatsApp document saved from the chat still work. WhatsApp documents that open a window first have not been checked on their own.
+
+### ✨ Added: themes and a redesigned shell
 
 - Rebuilt the shell interface with shadcn-svelte components on Tailwind CSS v4 and Lucide icons. Fonts and icons are bundled locally.
-- Added Graphite, Lamplight, Midnight and Paper themes and a Match Windows option, chosen in Settings → Appearance with live previews. The choice is saved in `appearance.json`, applied before the window is shown, and recolours the native title bar and window background. Service pages are not affected.
+- Added the **Graphite**, **Lamplight**, **Midnight** and **Paper** themes and a **Match Windows** option, chosen in Settings → Appearance with live previews. The choice is saved in `appearance.json`, applied before the window is shown, and recolours the native title bar and window background. Service pages are not affected.
 - Redesigned the rail with clear hover, pressed, selected, opening and focus states, ringed unread badges and a saving ring on Downloads.
-- Errors now appear as an alert above the content with a Retry button. The download strip gained Open, Show in folder or Show downloads, and its 8 second countdown pauses on hover or focus.
 - Added a start screen with all eight services and a spinner while a service opens.
+- Errors now appear as an alert above the content with a **Retry** button. The download strip gained **Open**, **Show in folder** or **Show downloads**, and its 8 second countdown pauses on hover or focus.
 - Reorganised Settings into Appearance, Windows startup and tray, Services and About. Switches update at once and roll back on failure.
-- Downloads are grouped by day with file-type icons, relative times, a row menu and a program badge. Focus returns to the heading when rows are removed, and Esc in a menu closes only the menu.
+- Downloads are grouped by day, with file-type icons, relative times, a row menu and a program badge. Focus returns to the heading when rows are removed, and **Esc** in a menu closes only the menu.
+
+### 🧪 Tests
+
 - Added `pnpm test` (Vitest) with contrast checks for every theme, and Rust tests for theme persistence.
-- Verified under the production CSP in Microsoft Edge and in a custom-protocol build of the app. Signed-in service checks, and a Windows high contrast pass on real hardware, are pending.
+- New Rust unit tests cover `same_service_blob`, `attachment_host`, `file_destination` and popup navigation.
+- The shell was verified under the production CSP in Microsoft Edge and in a custom-protocol build of the app. A Windows high contrast pass on real hardware is still pending.
+
+---
 
 ## v0.3.0
 
-- Added in-app downloads. Files from every service view and service popup save to the Windows Downloads folder instead of doing nothing.
-- Added a Downloads button to the rail, with a badge for downloads in progress, and a Downloads pane listing each file's service and state, with Open, Show in folder, Remove and Clear finished.
-- Added a toast when a download finishes. Clicking it opens the file, or opens the pane for a failed download.
-- File names are cleaned for Windows and numbered when already taken (`file (1).pdf`). The Downloads folder is created if missing. blob: and data: downloads are supported.
+**2026-12-10** · Downloads, inside Messaging.
+
+### ✨ Added
+
+- In-app downloads. Files from every service view and service popup save to the Windows Downloads folder instead of doing nothing.
+- A Downloads button on the rail, with a badge for downloads in progress, and a Downloads pane listing each file's service and state, with **Open**, **Show in folder**, **Remove** and **Clear finished**.
+- A toast when a download finishes. Clicking it opens the file, or opens the pane for a failed download.
+- Download history, saved to `downloads.json` in the app data folder so it survives a restart.
+
+### 🔒 Safety
+
+- File names are cleaned for Windows and numbered when already taken (`file (1).pdf`). The Downloads folder is created if missing. `blob:` and `data:` downloads are supported.
 - Executable files are only shown in their folder and never opened. Paths are looked up in the backend by download id.
-- Download history is saved to `downloads.json` in the app data folder and survives a restart.
-- Settings and Downloads now share one overlay model in the shell. **Esc** closes either pane.
-- Covered by new unit tests. Live verification in signed-in Gmail, Slack, Discord and WhatsApp is pending.
+
+### 🔧 Changed
+
+- Settings and Downloads share one overlay model in the shell. **Esc** closes either pane.
+
+Covered by new unit tests. Live verification in signed-in Gmail, Slack, Discord and WhatsApp was pending at release. Discord, Gmail and WhatsApp were checked for v0.3.1.
+
+---
 
 ## v0.2.1
 
-- Open deliberate external web links in the Windows default browser, including Drive share links and links whose popups receive a URL after opening.
-- Preserve the running service page and its draft while the browser opens. Keep provider confirmation, internal navigation, sign-in flows, and known attachment routes in their existing flow.
-- Keep the full path, query, and fragment in the browser handoff. Cancelled prompts and automatic popups do not launch the browser.
-- Verified the shared routing in Discord and Telegram WebView2 fixtures. Live signed-in Discord verification is pending.
+**2026-12-06** · External links open in the default browser.
+
+- Deliberate external web links open in the Windows default browser, including Drive share links and links whose popups receive a URL after opening.
+- The running service page and its draft are kept while the browser opens. Provider confirmation, internal navigation, sign-in flows and known attachment routes stay in their existing flow.
+- The browser receives the full path, query and fragment. Cancelled prompts and automatic popups do not launch the browser.
+- The shared routing was verified in Discord and Telegram WebView2 fixtures. Live signed-in Discord verification was pending at release.
+
+---
 
 ## v0.2.0
+
+**2026-12-06** · New shell, Settings pane, Messenger and Gmail.
 
 - **Milestone 11.** Redesigned the Windows shell with a compact service rail, keyboard and mouse tooltips, a native title that follows the selected service, and a dedicated Settings pane. Existing service views stay loaded while Settings is open.
 - **Milestone 12.** Added Messenger and Gmail in separate persistent profiles, with independent startup and desktop-alert settings. Gmail and Classroom can use separate Google accounts. The two new services show unread counts when the provider title and page match.
 
 See the [v0.2.0 README](https://github.com/rifatpriyo/clustered/blob/v0.2.0/README.md) for the full release overview and screenshot.
 
+---
+
 ## v0.1.0
+
+**2026-12-06** · The first eight-service build.
 
 The original development milestones are reproduced below. The [v0.1 README](https://github.com/rifatpriyo/clustered/blob/0197ffa/README.md) includes the release overview and build instructions.
 
