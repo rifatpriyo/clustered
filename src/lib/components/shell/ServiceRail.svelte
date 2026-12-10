@@ -97,7 +97,7 @@
         class="tile"
         aria-current={!settingsOpen && !downloadsOpen && active === service.id ? 'true' : undefined}
         aria-busy={opening === service.id}
-        aria-label={badge ? `${service.name}, ${badge} unread` : service.name}
+        aria-label={badge ? `${service.name}, ${badgeText(badge) ? `${badge} unread` : 'unread messages'}` : service.name}
         onpointerenter={(event) => hover(event, service.name)}
         onpointerleave={() => { hovered = undefined; updateTooltip(); }}
         onfocus={(event) => focus(event, service.name)}

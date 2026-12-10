@@ -18,8 +18,17 @@ struct Count {
 }
 
 impl Count {
+    // Unread without a number (a title marker such as "• Discord"). The rail
+    // draws any badge without a digit as a dot.
+    const DOT: Count = Count {
+        value: 0,
+        plus: false,
+    };
+
     fn badge(self) -> String {
-        if self.value > 99 {
+        if self.value == 0 {
+            "•".into()
+        } else if self.value > 99 {
             "99+".into()
         } else if self.plus {
             format!("{}+", self.value)
@@ -32,39 +41,69 @@ impl Count {
 // Recognize a leading count followed by the service's own title. Numbers in
 // conversation names (such as "Study Group (2026)") are ordinary title text.
 fn parse_title(service: Service, title: &str) -> Option<Count> {
+    let title = title.trim();
     if service == Service::Gmail {
-        let (number, account) = title.trim().strip_prefix("Inbox (")?.split_once(") - ")?;
-        let account = account.strip_suffix(" - Gmail")?;
-        if account.trim().is_empty() {
+        // "Inbox (12) - account - Gmail". Workspace accounts end with the
+        // organisation's own mail name instead of "Gmail".
+        let (number, rest) = title.strip_prefix("Inbox (")?.split_once(") - ")?;
+        let (account, product) = rest.split_once(" - ")?;
+        if account.trim().is_empty() || product.trim().is_empty() {
             return None;
         }
         return parse_count(number);
     }
-    let (number, name) = title.trim().strip_prefix('(')?.split_once(") ")?;
-    let recognized = match service {
+    if let Some(rest) = title.strip_prefix('(') {
+        let (number, name) = rest.split_once(") ")?;
+        return if service_name(service, name) {
+            parse_count(number)
+        } else {
+            None
+        };
+    }
+    // Unread markers without a count: "• Discord | #general", "* general | Slack"
+    // and "! general | Slack" for mentions.
+    let marked = match service {
+        Service::Discord => title.strip_prefix("• "),
+        Service::Slack => title
+            .strip_prefix("* ")
+            .or_else(|| title.strip_prefix("! ")),
+        _ => None,
+    }?;
+    service_name(service, marked).then_some(Count::DOT)
+}
+
+// Whether a title (with any count removed) is the service's own page title.
+fn service_name(service: Service, name: &str) -> bool {
+    match service {
         Service::Telegram => matches!(name, "Telegram" | "Telegram Web" | "Telegram Air"),
-        Service::Discord => name == "Discord",
+        Service::Discord => name == "Discord" || name.starts_with("Discord | "),
         Service::WhatsApp => name == "WhatsApp",
         Service::Messenger => name == "Messenger",
+        Service::Slack => name == "Slack" || name.ends_with(" | Slack"),
         Service::Teams => {
             matches!(name, "Microsoft Teams" | "Teams")
                 || (name.starts_with("Chat | ") || name.starts_with("Chat and channels | "))
                     && name.ends_with(" | Microsoft Teams")
         }
-        Service::Classroom | Service::Slack | Service::Gmail => false,
-    };
-    if !recognized {
-        return None;
+        Service::Classroom | Service::Gmail => false,
     }
-
-    parse_count(number)
 }
 
 fn parse_count(number: &str) -> Option<Count> {
-    let digits = number.strip_suffix('+').unwrap_or(number);
-    if digits.is_empty() || !digits.bytes().all(|digit| digit.is_ascii_digit()) {
+    let grouped = number.strip_suffix('+').unwrap_or(number);
+    // Thousands may be grouped, as in Gmail's "1,466": each separator must be
+    // followed by exactly three digits.
+    let mut groups = grouped.split([',', '.', '\u{a0}', '\u{202f}']);
+    let first = groups.next()?;
+    let rest: Vec<&str> = groups.collect();
+    let valid = |group: &str| !group.is_empty() && group.bytes().all(|d| d.is_ascii_digit());
+    if !valid(first)
+        || (!rest.is_empty() && first.len() > 3)
+        || !rest.iter().all(|g| valid(g) && g.len() == 3)
+    {
         return None;
     }
+    let digits: String = std::iter::once(first).chain(rest).collect();
     let value = digits.parse::<u32>().unwrap_or(u32::MAX);
     (value > 0).then_some(Count {
         value,
@@ -114,6 +153,7 @@ fn publish(app: &AppHandle, update: Update) -> tauri::Result<()> {
 
 pub fn title_handler(service_id: Service) -> impl Fn(Webview, String) + Send + 'static {
     move |webview, title| {
+        crate::trace::link_trace!("unread {service_id:?} title {}", masked(&title));
         let count = match service_id {
             Service::Teams | Service::Messenger | Service::Gmail => webview
                 .url()
@@ -123,6 +163,53 @@ pub fn title_handler(service_id: Service) -> impl Fn(Webview, String) + Send + '
         };
         update_count(webview.app_handle(), service_id, count);
     }
+}
+
+// Title shape for traces: service words, digits and punctuation stay, while
+// conversation, contact and account names become runs of x.
+fn masked(title: &str) -> String {
+    const KEEP: [&str; 16] = [
+        "Discord",
+        "Slack",
+        "Telegram",
+        "Web",
+        "WhatsApp",
+        "Messenger",
+        "Microsoft",
+        "Teams",
+        "Chat",
+        "Inbox",
+        "Gmail",
+        "Google",
+        "Classroom",
+        "Facebook",
+        "Activity",
+        "Friends",
+    ];
+    let mut out = String::new();
+    let mut word = String::new();
+    let flush = |word: &mut String, out: &mut String| {
+        if KEEP.contains(&word.as_str()) {
+            out.push_str(word);
+        } else {
+            out.extend(word.chars().map(|_| 'x'));
+        }
+        word.clear();
+    };
+    for c in title.chars().take(160) {
+        if c.is_alphabetic() {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(if c.is_alphanumeric() && !c.is_ascii_digit() {
+                'x'
+            } else {
+                c
+            });
+        }
+    }
+    flush(&mut word, &mut out);
+    out
 }
 
 fn parse_page_title(service: Service, url: &Url, title: &str) -> Option<Count> {
@@ -287,7 +374,7 @@ mod tests {
     }
 
     #[test]
-    fn teams_clears_genuine_title_counts_and_slack_has_no_badge() {
+    fn teams_clears_genuine_title_counts_and_slack_ignores_counts_in_names() {
         let mut counts = Counts::default();
         assert_eq!(
             report(&mut counts, Service::Teams, "(3) Chat | Microsoft Teams")
@@ -303,7 +390,6 @@ mod tests {
             None
         );
         assert!(parse_title(Service::Teams, "Team planning (3) | Microsoft Teams").is_none());
-        assert!(parse_title(Service::Slack, "(3) Slack").is_none());
         assert!(parse_title(Service::Slack, "Roadmap (3) | Slack").is_none());
         assert!(is_teams_chat_page(
             &Url::parse("https://teams.cloud.microsoft/v2/").unwrap()
@@ -393,5 +479,75 @@ mod tests {
             serde_json::to_value(wa).unwrap(),
             serde_json::json!({"serviceId": "whatsapp", "count": "3"})
         );
+    }
+
+    #[test]
+    fn discord_counts_with_the_current_page_after_its_name() {
+        for (title, badge) in [
+            ("(261) Discord | Friends", "99+"),
+            ("(3) Discord | #general | Study Group", "3"),
+            ("(3) Discord", "3"),
+            ("• Discord | #general | Study Group", "•"),
+        ] {
+            assert_eq!(
+                parse_title(Discord, title).unwrap().badge(),
+                badge,
+                "{title}"
+            );
+        }
+        for title in [
+            "Discord | Friends",
+            "(3) Discordant | Friends",
+            "(3) Study Group | Discord",
+            "• Study Group",
+        ] {
+            assert!(parse_title(Discord, title).is_none(), "{title}");
+        }
+    }
+
+    #[test]
+    fn gmail_accepts_workspace_titles_and_grouped_thousands() {
+        use Service::Gmail;
+        let inbox = Url::parse("https://mail.google.com/mail/u/0/#inbox").unwrap();
+        for (title, badge) in [
+            (
+                "Inbox (1,466) - student@example.edu - Example University Mail",
+                "99+",
+            ),
+            ("Inbox (42) - person@example.com - Gmail", "42"),
+        ] {
+            assert_eq!(
+                parse_page_title(Gmail, &inbox, title).unwrap().badge(),
+                badge
+            );
+        }
+        for number in ["1,46", "1,4666", ",466", "1466,", "1,,466", "1234,567"] {
+            assert!(parse_count(number).is_none(), "{number}");
+        }
+        assert_eq!(parse_count("12,345").unwrap().value, 12_345);
+    }
+
+    #[test]
+    fn slack_shows_a_dot_for_unread_and_mention_markers() {
+        use Service::Slack;
+        for title in [
+            "* general | Workspace | Slack",
+            "! someone | Workspace | Slack",
+            "(2) Slack",
+        ] {
+            assert!(parse_title(Slack, title).is_some(), "{title}");
+        }
+        assert_eq!(
+            parse_title(Slack, "* general | Slack").unwrap().badge(),
+            "•"
+        );
+        for title in [
+            "general | Workspace | Slack",
+            "Slack",
+            "* general | Workspace",
+            "*general | Slack",
+        ] {
+            assert!(parse_title(Slack, title).is_none(), "{title}");
+        }
     }
 }
