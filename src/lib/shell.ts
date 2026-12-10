@@ -28,6 +28,6 @@ export type Download = {
   opensInFolder: boolean;
 };
 
-export function serviceIcon(id: ServiceId | 'settings' | 'downloads') {
+export function serviceIcon(id: ServiceId) {
   return `/service-icons/${id}.svg`;
 }

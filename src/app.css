@@ -1,0 +1,239 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn-svelte/tailwind.css";
+
+/* Every theme is dark except Paper. */
+@custom-variant dark (&:where([data-theme=graphite], [data-theme=graphite] *, [data-theme=lamplight], [data-theme=lamplight] *, [data-theme=midnight], [data-theme=midnight] *));
+
+/* ---------------------------------------------------------------------------
+   Non-colour tokens. Layout, motion and stacking live here and nowhere else.
+   --------------------------------------------------------------------------- */
+:root {
+	--rail-width: 64px;
+	--tile-size: 44px;
+	--rail-icon: 26px;
+	--rail-glyph: 21px;
+	--radius: 10px;
+	--pane-width: 720px;
+	--duration-fast: 120ms;
+	--duration: 160ms;
+	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--z-badge: 1;
+	--z-marker: 2;
+}
+
+/* ---------------------------------------------------------------------------
+   Themes. Graphite is also the default before a theme is applied.
+   Components use these tokens only, never raw colours.
+   --------------------------------------------------------------------------- */
+:root,
+[data-theme='graphite'] {
+	color-scheme: dark;
+	--background: #181d1a;
+	--foreground: #f0f3f0;
+	--rail: #171b1a;
+	--card: #202622;
+	--card-foreground: #f0f3f0;
+	--popover: #202622;
+	--popover-foreground: #f0f3f0;
+	--accent: #272e2b;
+	--accent-foreground: #f0f3f0;
+	--secondary: #272e2b;
+	--secondary-foreground: #f0f3f0;
+	--selected: #26362f;
+	--selected-border: #45594e;
+	--muted: #38423b;
+	--muted-foreground: #b8c4bc;
+	--primary: #88dfbc;
+	--primary-foreground: #143026;
+	--ring: #88dfbc;
+	--input: #819087;
+	--border: #384039;
+	--destructive: #ffd0bd;
+}
+
+/* Lamplight: a warm, low-light dark theme with amber accents. */
+[data-theme='lamplight'] {
+	color-scheme: dark;
+	--background: #121110;
+	--foreground: #ede8e1;
+	--rail: #0e0d0c;
+	--card: #1a1917;
+	--card-foreground: #ede8e1;
+	--popover: #1a1917;
+	--popover-foreground: #ede8e1;
+	--accent: #1f1d1a;
+	--accent-foreground: #ede8e1;
+	--secondary: #1f1d1a;
+	--secondary-foreground: #ede8e1;
+	--selected: #2a2724;
+	--selected-border: #4a3f31;
+	--muted: #2a2724;
+	--muted-foreground: #a39c92;
+	--primary: #f2a33a;
+	--primary-foreground: #1a1206;
+	--ring: #f2a33a;
+	--input: #8a8378;
+	--border: #2a2724;
+	--destructive: #f0a493;
+}
+
+[data-theme='midnight'] {
+	color-scheme: dark;
+	--background: #0f1621;
+	--foreground: #edf3fa;
+	--rail: #101a28;
+	--card: #182536;
+	--card-foreground: #edf3fa;
+	--popover: #182536;
+	--popover-foreground: #edf3fa;
+	--accent: #1d2b3d;
+	--accent-foreground: #edf3fa;
+	--secondary: #1d2b3d;
+	--secondary-foreground: #edf3fa;
+	--selected: #26384e;
+	--selected-border: #3a5270;
+	--muted: #2a3a4e;
+	--muted-foreground: #b5c2d2;
+	--primary: #89c1ff;
+	--primary-foreground: #101b29;
+	--ring: #89c1ff;
+	--input: #7c90a8;
+	--border: #304052;
+	--destructive: #ffb4a8;
+}
+
+[data-theme='paper'] {
+	color-scheme: light;
+	--background: #f7f3eb;
+	--foreground: #29231e;
+	--rail: #eee8de;
+	--card: #fffcf6;
+	--card-foreground: #29231e;
+	--popover: #fffcf6;
+	--popover-foreground: #29231e;
+	--accent: #e9e2d6;
+	--accent-foreground: #29231e;
+	--secondary: #e9e2d6;
+	--secondary-foreground: #29231e;
+	--selected: #ebdcce;
+	--selected-border: #d4bfab;
+	--muted: #e2d9cc;
+	--muted-foreground: #64594f;
+	--primary: #984327;
+	--primary-foreground: #fffcf6;
+	--ring: #984327;
+	--input: #817367;
+	--border: #d9cec1;
+	--destructive: #a3261b;
+}
+
+/* ---------------------------------------------------------------------------
+   Tailwind bindings.
+   --------------------------------------------------------------------------- */
+@theme inline {
+	--font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-rail: var(--rail);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-selected: var(--selected);
+	--color-selected-border: var(--selected-border);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+	--radius-3xl: calc(var(--radius) * 2.2);
+	--radius-4xl: calc(var(--radius) * 2.6);
+	--spacing-rail: var(--rail-width);
+	--spacing-tile: var(--tile-size);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+	html,
+	body {
+		height: 100%;
+	}
+	body {
+		margin: 0;
+		overflow: hidden;
+		background: var(--background);
+		color: var(--foreground);
+		font: 14px/1.45 var(--font-sans);
+		-webkit-font-smoothing: auto;
+	}
+	:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+/* High contrast: keep switches, selection and focus visible with system colours. */
+@media (forced-colors: active) {
+	[data-slot='switch'] {
+		border: 1px solid ButtonText;
+		background: ButtonFace;
+		forced-color-adjust: none;
+	}
+	[data-slot='switch'][data-state='checked'] {
+		border-color: Highlight;
+		background: Highlight;
+	}
+	[data-slot='switch-thumb'] {
+		background: ButtonText;
+		forced-color-adjust: none;
+	}
+	[data-slot='switch'][data-state='checked'] [data-slot='switch-thumb'] {
+		background: HighlightText;
+	}
+	:focus-visible {
+		outline-color: Highlight;
+	}
+}
+
+/* Reduced motion: no scaling, sliding or spinning. Only opacity changes remain. */
+@keyframes reduced-pulse {
+	50% {
+		opacity: 0.45;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition-property: color, background-color, border-color, outline-color, opacity !important;
+	}
+	.animate-spin {
+		animation: reduced-pulse 1.6s ease-in-out infinite;
+	}
+	[data-slot='dropdown-menu-content'] {
+		--tw-enter-scale: 1;
+		--tw-exit-scale: 1;
+		--tw-enter-translate-x: 0;
+		--tw-enter-translate-y: 0;
+		--tw-exit-translate-x: 0;
+		--tw-exit-translate-y: 0;
+	}
+	[data-slot='button']:active {
+		translate: none;
+	}
+}

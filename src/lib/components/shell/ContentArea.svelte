@@ -1,5 +1,5 @@
 <!--
-  Measurement and resize lifecycle adapted from Cloister's ContentArea.svelte.
+  Measures the service area and reports its bounds when the window resizes.
   Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 -->
 <script module lang="ts">
@@ -85,6 +85,6 @@
     min-width: 0;
     min-height: 0;
     place-items: center;
-    background: var(--settings-bg);
+    background: var(--background);
   }
 </style>

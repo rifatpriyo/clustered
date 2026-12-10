@@ -1,5 +1,4 @@
-// Parenthesized count parsing and title reporting adapted from Cloister's
-// src-tauri/src/services/unread.rs and src-tauri/src/runtime/webviews.rs.
+// Unread counts parsed from parenthesized page titles, and title reporting.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use std::{collections::HashMap, sync::Mutex};

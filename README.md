@@ -1,9 +1,78 @@
 ﻿<div align="center">
-  <h1>Messaging v0.3.0</h1>
+  <h1>Messaging v0.3.1</h1>
   <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
-  <p><a href="#whats-new-in-v030">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
+  <p><a href="#whats-new-in-v031">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
 </div>
+
+## What's new in v0.3.1
+
+v0.3.1 brings two things: attachments that download when you click them, and a redesigned shell with five themes.
+
+### 📎 Attachments download when you click them
+
+In v0.3.0, clicking a PDF or any other attachment in Discord did nothing. No window opened, no file was saved, and nothing appeared in the Downloads pane. Now the file saves to your Windows Downloads folder and shows up in the pane, with no stray window left behind. A file the site shows instead of downloading, such as an image, opens in a Messaging window.
+
+**What was wrong.** Two separate faults stacked on top of each other:
+
+1. **The click never reached WebView2.** `tauri-plugin-opener` adds a click script to every webview by default, the service views included. It cancelled every `target="_blank"` link and tried to pass it to the app over IPC, which service views are not allowed to use. Discord attachment links are `target="_blank"` links, so each click was silently dropped.
+2. **The attachment's window was refused.** Discord opens an attachment in a new window on its file host, `cdn.discordapp.com`. Messaging's popup rules refused windows to file hosts for Discord, WhatsApp and Telegram. So even once the click got through, nothing opened and no download started.
+
+Fixing those two exposed two more:
+
+3. **Downloads stuck on Saving.** When a window opens only to fetch a file, Chromium closes it and hands the download to the page that opened it. WebView2 then never reports that the download finished.
+4. **A second Downloads panel.** WebView2's own Downloads panel opened over the service whenever a download was handed back.
+
+**How we found it.** v0.3.1 adds a trace of every popup, navigation and download decision. Debug builds always print it, and release builds print it when `MESSAGING_DEBUG_LINKS=1` is set. With the trace on, real mouse clicks on attachments in a signed-in Discord showed each fault in turn, starting with a click that produced no event at all.
+
+**How each fault was fixed.**
+
+| Fault | Fix |
+| --- | --- |
+| Opener click script | Turned off with `open_js_links_on_click(false)`. The shell never used it, and Messaging routes links with its own rules in `links.rs`. |
+| Refused file windows | Each service has a named list of attachment hosts. A deliberate click to one of them, or to a `blob:` file created by the service's own page, opens a hidden service window. The window is shown only if it displays a document. Scripted popups stay blocked, and external links still open in your browser. |
+| Lost completion | The hidden window is kept until the file arrives at the path Messaging chose. WebView2 writes to a temporary file and renames it when the download completes, so the file's arrival marks the download done. The window then closes. |
+| Second Downloads panel | Closed as soon as it opens. Messaging has its own Downloads pane. |
+
+Checked in signed-in Discord: clicking a file name, clicking its Download icon, saving the same file twice, and saving an archive after Discord's own warning. A Gmail attachment and a WhatsApp document saved from the chat still work. WhatsApp documents that open a window first use the same new path, which has not yet been checked on its own.
+
+### 🖌️ A new look
+
+Everything Messaging draws itself has been redesigned: the rail, the notice strip, the empty and loading states, Settings and Downloads. Service pages are untouched and keep their own appearance.
+
+### 🎨 Five ways to look
+
+| Theme | Feel |
+| --- | --- |
+| **Match Windows** | Follows your Windows light or dark mode, switching live when Windows does |
+| **Graphite** | Charcoal and mint, the original look |
+| **Lamplight** | Warm graphite, amber controls, soft ivory text |
+| **Midnight** | Deep navy, sky accent |
+| **Paper** | Warm ivory, terracotta accent |
+
+Pick one under **Settings → Appearance**. Each option shows a live miniature of the shell in that theme. The choice applies instantly, recolours the native Windows title bar, is saved between launches, and loads before the window appears, so there is no flash of the wrong theme. Switching never reloads a service.
+
+### ✨ A calmer, clearer shell
+
+| Area | What changed |
+| --- | --- |
+| **Rail** | Clear hover, pressed, selected and focus states, a ring while a service opens, unread badges with a cut-out ring, and a progress ring on Downloads while files are saving. |
+| **Notices** | Errors appear above the page with a **Retry** button that repeats the failed action. The download strip has **Open**, **Show in folder** or **Show downloads**, and pauses its 8 second countdown while you hover or focus it. |
+| **Start screen** | With nothing selected, a grid of all eight services. Opening a service shows a spinner until its page appears. |
+| **Settings** | Cards for Appearance, Windows startup and tray, Services and About. Switches respond instantly and roll back if saving fails. |
+| **Downloads** | Grouped under Today, Yesterday and Earlier, with file-type icons, relative times, a menu for **Show in folder** and **Remove from list**, and a clear badge on programs, which only ever open in their folder. |
+
+Every pane works from a 520 px window to a full-screen 1920 px one. Everything is reachable by keyboard with a visible focus ring, and it respects Windows high contrast and reduced-motion settings.
+
+<details>
+<summary><strong>Under the hood</strong></summary>
+
+- Built with [shadcn-svelte](https://www.shadcn-svelte.com/) components on Tailwind CSS v4, with [Lucide](https://lucide.dev/) icons. Fonts and icons are bundled, with nothing loaded from the web.
+- Themes are token sets on `<html data-theme>`, defined once in `src/app.css`. Components never use raw colours.
+- Rust stores the choice in `appearance.json`. A missing or unknown value falls back to Graphite without touching other settings.
+- `pnpm test` runs Vitest. It checks every theme's text, control and focus contrast and confirms that the native title bar colours match the CSS.
+
+</details>
 
 ## What's new in v0.3.0
 
@@ -29,8 +98,9 @@ flowchart LR
 
 ### Works everywhere a file can come from
 
-- **Every service and every popup.** Attachments that open in a popup first, as Gmail, Slack and Discord file hosts do, are handled the same way as downloads in the main view.
-- **blob: and data: links**, as used by WhatsApp Web and other in-page generated files, save like ordinary links.
+- **Every service and every popup.** Downloads in a service view or in a popup window it opens are saved the same way.
+- **Attachments that open a window first.** Since v0.3.1, clicking a Discord attachment, or a file on another service's file host, opens a hidden Messaging window. A file that downloads saves with no window left behind. A file the site shows instead, such as an inline PDF or image, appears in that window. Before v0.3.1 these clicks did nothing in Discord.
+- **blob: and data: links**, as used by WhatsApp Web and other in-page generated files, save like ordinary links when the page downloads them directly. Since v0.3.1 a window that WhatsApp Web opens for one of its own blob: files is allowed too. This has not yet been checked in a signed-in WhatsApp.
 - **Same file twice?** The second copy becomes `report (1).pdf`, then `report (2).pdf`, and so on. Two downloads running at once never claim the same name.
 - **No Downloads folder?** It is created.
 
@@ -56,6 +126,7 @@ flowchart LR
 - **Sign in on the provider's page.** Messaging uses the official websites in WebView2 and requires no developer account, API key, or OAuth client file. Google may limit sign-in in embedded browsers. [Google Account Help](https://support.google.com/accounts/answer/7675428)
 - **Switch freely.** Service pages stay loaded while you move between them or open Settings. A valid provider session can survive a full app restart.
 - **Choose what runs in the background.** Use **Close to system tray** to keep Messaging running when the window closes. The tray menu offers **Show window** and **Quit**. **Start in the tray when I sign in to Windows** controls Windows startup, and **Load at sign-in** chooses the services preloaded during that quiet launch.
+- **Make it yours.** Choose Match Windows, Graphite, Lamplight, Midnight or Paper in **Settings → Appearance**.
 - **Download files in place.** Downloads save to your Windows Downloads folder. The rail's download button lists them, and you can open or show each one from there.
 - **Opt in to alerts.** Eligible website notifications show a generic Windows banner. Selecting it restores Messaging and opens the originating service. Delivery depends on the service and Windows notification settings.
 
@@ -72,13 +143,14 @@ Run the checks and package the x64 Windows installer from the repository root.
 
 ```powershell
 pnpm check
+pnpm test
 pnpm build
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.0_x64-setup.exe`. Install that build to use the Windows startup registration switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.1_x64-setup.exe`. Install that build to use the Windows startup registration switch.
 
 ## Release history
 

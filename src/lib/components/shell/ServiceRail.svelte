@@ -1,6 +1,8 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
-  import { serviceIcon, type Service, type ServiceId } from '../shell';
+  import DownloadIcon from '@lucide/svelte/icons/download';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
     services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
@@ -23,6 +25,7 @@
     if (!activeDownloads) return action;
     return `${action}, ${activeDownloads} in progress`;
   });
+  let settingsLabel = $derived(settingsOpen ? 'Close Settings' : 'Settings');
 
   let gear: HTMLButtonElement;
   let downloads: HTMLButtonElement;
@@ -39,6 +42,7 @@
     downloads.focus();
   }
 
+  // The tooltip is a native Win32 popup so it is never clipped under a service page.
   function sendTooltip(tooltip: { text: string; x: number; y: number } | null) {
     void invoke('set_rail_tooltip', { tooltip }).catch(console.error);
   }
@@ -73,6 +77,11 @@
     focused = undefined;
     updateTooltip();
   }
+
+  /** Counts keep their own text ("5", "12+", "99+"). Anything without a digit shows a dot. */
+  function badgeText(badge: string) {
+    return /\d/.test(badge) ? badge : '';
+  }
 </script>
 
 <svelte:window onblur={dismissTooltip} onkeydown={(event) => {
@@ -85,6 +94,7 @@
       {@const badge = unread[service.id]}
       <button
         type="button"
+        class="tile"
         aria-current={!settingsOpen && !downloadsOpen && active === service.id ? 'true' : undefined}
         aria-busy={opening === service.id}
         aria-label={badge ? `${service.name}, ${badge} unread` : service.name}
@@ -96,13 +106,18 @@
       >
         <img src={serviceIcon(service.id)} alt="" draggable="false" />
         {#if badge}
-          <span class="badge" aria-hidden="true">{badge}</span>
+          {@const text = badgeText(badge)}
+          <span class="badge" class:dot={!text} aria-hidden="true">{text}</span>
         {/if}
       </button>
     {/each}
   </div>
+
+  <div class="spacer"></div>
+
   <button
-    class="downloads"
+    class="tile glyph"
+    class:saving={activeDownloads > 0}
     type="button"
     aria-current={downloadsOpen ? 'true' : undefined}
     aria-expanded={downloadsOpen}
@@ -114,25 +129,25 @@
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleDownloads(); }}
   >
-    <img src={serviceIcon('downloads')} alt="" draggable="false" />
+    <DownloadIcon size={21} strokeWidth={1.8} aria-hidden="true" />
     {#if activeDownloads}
       <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
     {/if}
   </button>
   <button
-    class="gear"
+    class="tile glyph"
     type="button"
     aria-current={settingsOpen ? 'true' : undefined}
     aria-expanded={settingsOpen}
-    aria-label={settingsOpen ? 'Close Settings' : 'Settings'}
+    aria-label={settingsLabel}
     bind:this={gear}
-    onpointerenter={(event) => hover(event, settingsOpen ? 'Close Settings' : 'Settings')}
+    onpointerenter={(event) => hover(event, settingsLabel)}
     onpointerleave={() => { hovered = undefined; updateTooltip(); }}
-    onfocus={(event) => focus(event, settingsOpen ? 'Close Settings' : 'Settings')}
+    onfocus={(event) => focus(event, settingsLabel)}
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleSettings(); }}
   >
-    <img src={serviceIcon('settings')} alt="" draggable="false" />
+    <SettingsIcon size={21} strokeWidth={1.8} aria-hidden="true" />
   </button>
 </nav>
 
@@ -141,80 +156,134 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     min-height: 0;
     padding-block: 8px;
-    background: var(--chrome);
-    box-shadow: inset -1px 0 var(--separator);
+    background: var(--rail);
+    box-shadow: inset -1px 0 var(--border);
   }
 
   .services {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 6px;
     width: 100%;
     min-height: 0;
     overflow: hidden auto;
+    /* Room for the focus ring and the selected marker inside the scrollport. */
     padding-block: 4px;
-    scrollbar-width: thin;
+    padding-inline: calc((var(--rail-width) - var(--tile-size)) / 2);
+    scrollbar-width: none;
   }
+  .spacer { flex: 1 0 8px; }
 
-  .services button {
-    margin-inline-start: calc((var(--rail-width) - var(--tile-size)) / 2);
-  }
-
-  button {
-    display: grid;
+  .tile {
     position: relative;
+    display: grid;
     place-items: center;
     flex: none;
     width: var(--tile-size);
     height: var(--tile-size);
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--control-radius);
+    border-radius: var(--radius);
     background: transparent;
+    color: var(--muted-foreground);
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--motion-ease),
+      border-color var(--duration-fast) var(--motion-ease),
+      transform var(--duration-fast) var(--motion-ease);
   }
-
-  button:hover { background: #272e2b; }
-  button[aria-busy='true'] { cursor: progress; }
-  button[aria-current='true'] {
-    background: #26362f;
-    border-color: #45594e;
+  .tile:hover { background: var(--accent); color: var(--foreground); }
+  .tile:active { transform: scale(0.97); }
+  .tile:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
-  button[aria-current='true']::before {
+  .tile[aria-current='true'] {
+    background: var(--selected);
+    border-color: var(--selected-border);
+    color: var(--foreground);
+  }
+  /* The marker sits in the rail's left gutter, centred on the tile. */
+  .tile[aria-current='true']::before {
     content: '';
     position: absolute;
+    z-index: var(--z-marker);
     inset-block: 11px;
-    left: -11px;
+    left: calc((var(--rail-width) - var(--tile-size)) / -2);
     width: 3px;
     border-radius: 0 2px 2px 0;
-    background: var(--accent);
+    background: var(--primary);
   }
 
-  img { width: 26px; height: 26px; }
-  .downloads { margin-top: auto; }
-  .gear img, .downloads img { width: 22px; height: 22px; }
+  img {
+    width: var(--rail-icon);
+    height: var(--rail-icon);
+    pointer-events: none;
+  }
+
+  /* Opening and saving: a circular ring that travels around the icon. Static under reduced motion. */
+  .tile[aria-busy='true'] { cursor: progress; }
+  .tile[aria-busy='true']::after,
+  .tile.saving::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 2px solid color-mix(in srgb, var(--primary) 18%, transparent);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: orbit 0.9s linear infinite;
+    pointer-events: none;
+  }
+  .tile.saving::after { inset: 6px; animation-duration: 1.4s; }
+  @keyframes orbit { to { transform: rotate(360deg); } }
 
   .badge {
     position: absolute;
-    top: 0;
-    right: 0;
-    min-width: 16px;
-    padding-inline: 3px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: #143026;
-    font-size: 10px;
+    z-index: var(--z-badge);
+    top: -3px;
+    right: -3px;
+    min-width: 18px;
+    height: 18px;
+    padding-inline: 4px;
+    border-radius: 9px;
+    background: var(--primary);
+    box-shadow: 0 0 0 2px var(--rail);
+    color: var(--primary-foreground);
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-    font-weight: 650;
-    line-height: 16px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+  }
+  .badge.dot {
+    top: 2px;
+    right: 2px;
+    min-width: 10px;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tile { transition: background-color var(--duration-fast) linear, border-color var(--duration-fast) linear; }
+    .tile:active { transform: none; }
+    .tile[aria-busy='true']::after,
+    .tile.saving::after {
+      animation: none;
+      border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+    }
   }
 
   @media (forced-colors: active) {
     .rail { outline: 1px solid ButtonBorder; outline-offset: -1px; }
-    button[aria-current='true'] { border-color: Highlight; }
+    .tile { color: ButtonText; }
+    .tile[aria-current='true'] { border-color: Highlight; }
+    .tile[aria-current='true']::before,
+    .badge { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+    .tile[aria-busy='true']::after,
+    .tile.saving::after { border-color: Highlight; }
   }
 </style>

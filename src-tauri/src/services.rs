@@ -1,4 +1,4 @@
-// The service entries use Cloister's src-tauri/src/services/catalog.rs.
+// The service catalog: ids, names, URLs and data paths.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use std::path::{Path, PathBuf};

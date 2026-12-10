@@ -1,5 +1,4 @@
-// Notification routing and generic previews adapted from Cloister's
-// src-tauri/src/features/notify.rs and src-tauri/src/runtime/notifications.rs.
+// Notification routing and generic previews for service notifications.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 #[cfg(windows)]

@@ -1,12 +1,16 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { onMount, tick } from 'svelte';
-  import ContentArea from './components/ContentArea.svelte';
-  import Downloads from './components/Downloads.svelte';
-  import ServiceRail from './components/ServiceRail.svelte';
-  import Settings from './components/Settings.svelte';
-  import type { Download, Overlay, Selection, Service, ServiceId } from './shell';
+  import ContentArea from '$lib/components/shell/ContentArea.svelte';
+  import DownloadToast from '$lib/components/shell/DownloadToast.svelte';
+  import ErrorNotice from '$lib/components/shell/ErrorNotice.svelte';
+  import Downloads from '$lib/components/downloads/Downloads.svelte';
+  import ServiceRail from '$lib/components/shell/ServiceRail.svelte';
+  import Welcome from '$lib/components/shell/Welcome.svelte';
+  import Settings from '$lib/components/settings/Settings.svelte';
+  import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
+  import { theme } from '$lib/theme.svelte';
 
   type ShellState = { selection: Selection; services: Service[] };
   type UnreadUpdate = { serviceId: ServiceId; count: string | null };
@@ -17,12 +21,16 @@
   let selection = $state<Selection>({ active: null, settingsOpen: false, downloadsOpen: false, error: null });
   let pendingOverlay = $state<{ overlay: Overlay; open: boolean } | null>(null);
   let opening = $state<Service | null>(null);
-  let error = $state('');
+  // An error shown above the content area, with the action that failed so it can be retried.
+  let error = $state<{ message: string; retry?: () => void } | null>(null);
+
+  function fail(message: string, retry?: () => void) {
+    error = { message, retry: retry && (() => { error = null; retry(); }) };
+  }
   let unread = $state<Partial<Record<ServiceId, string | null>>>({});
   let downloads = $state<Download[]>([]);
   let activeDownloads = $derived(downloads.filter((item) => item.state === 'saving').length);
   let toast = $state<Download | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   function overlayOpen(overlay: Overlay) {
     if (pendingOverlay) return pendingOverlay.open && pendingOverlay.overlay === overlay;
@@ -38,13 +46,10 @@
   }
 
   function showToast(item: Download) {
-    clearTimeout(toastTimer);
     toast = item;
-    toastTimer = setTimeout(() => { toast = null; }, 8000);
   }
 
   function dismissToast() {
-    clearTimeout(toastTimer);
     toast = null;
   }
 
@@ -57,7 +62,7 @@
     try {
       await invoke('open_download', { id: item.id });
     } catch (cause) {
-      error = String(cause);
+      fail(String(cause), () => void openToast(item));
     }
   }
 
@@ -73,7 +78,7 @@
 
   onMount(() => {
     let disposed = false;
-    const cleanup: (() => void)[] = [];
+    const cleanup: (() => void)[] = [theme.start()];
 
     function track(unlisten: () => void) {
       if (disposed) unlisten();
@@ -85,7 +90,8 @@
       services = state.services;
       selection = state.selection;
     }).catch(() => {
-      if (!disposed) error = 'Could not load messaging services. Reopen Messaging to retry.';
+      // The native session survives a reload of the shell, so reloading is a safe retry.
+      if (!disposed) fail('Could not load messaging services.', () => location.reload());
     });
 
     async function subscribe() {
@@ -111,7 +117,6 @@
 
     return () => {
       disposed = true;
-      clearTimeout(toastTimer);
       cleanup.forEach((unlisten) => unlisten());
     };
   });
@@ -119,14 +124,14 @@
   async function activate(service: Service) {
     const bounds = content?.getBounds();
     if (!bounds) {
-      error = `The content area is unavailable. Click ${service.name} to retry.`;
+      fail(`The content area is unavailable, so ${service.name} could not open.`, () => void activate(service));
       return;
     }
 
     const requestId = nextRequest();
     pendingOverlay = null;
     opening = service;
-    error = '';
+    error = null;
     try {
       const result = await invoke<Selection>('activate_service', {
         serviceId: service.id,
@@ -135,11 +140,11 @@
       });
       if (requestId === latestRequest) {
         selection = result;
-        if (result.error) error = `${result.error} Click ${service.name} to retry.`;
+        if (result.error) fail(result.error, () => void activate(service));
       }
     } catch (cause) {
       if (requestId === latestRequest) {
-        error = `${cause instanceof Error ? cause.message : String(cause)} Click ${service.name} to retry.`;
+        fail(cause instanceof Error ? cause.message : String(cause), () => void activate(service));
       }
     } finally {
       if (requestId === latestRequest) opening = null;
@@ -150,20 +155,20 @@
     const name = overlay === 'settings' ? 'Settings' : 'Downloads';
     const bounds = content?.getBounds();
     if (!bounds) {
-      error = `The content area is unavailable. Click ${name} to retry.`;
+      fail(`The content area is unavailable, so ${name} could not ${open ? 'open' : 'close'}.`, () => void showOverlay(overlay, open));
       return;
     }
 
     const requestId = nextRequest();
     opening = null;
     pendingOverlay = { overlay, open };
-    error = '';
+    error = null;
     const command = overlay === 'settings' ? 'set_settings_open' : 'set_downloads_open';
     try {
       const result = await invoke<Selection>(command, { open, requestId, bounds });
       if (requestId !== latestRequest) return;
       selection = result;
-      error = result.error ?? '';
+      if (result.error) fail(result.error, () => void showOverlay(overlay, open));
       if (!result.settingsOpen && !result.downloadsOpen && !result.active) {
         await tick();
         if (requestId === latestRequest) {
@@ -172,7 +177,7 @@
         }
       }
     } catch (cause) {
-      if (requestId === latestRequest) error = String(cause);
+      if (requestId === latestRequest) fail(String(cause), () => void showOverlay(overlay, open));
     } finally {
       if (requestId === latestRequest) pendingOverlay = null;
     }
@@ -180,6 +185,9 @@
 
   function handleKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
+    // Esc inside a menu closes only the menu, not the pane behind it.
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.defaultPrevented || target?.closest('[role="menu"], [data-slot="dropdown-menu-content"]')) return;
     const open = (['settings', 'downloads'] as const).find(overlayOpen);
     if (open) {
       event.preventDefault();
@@ -207,61 +215,23 @@
   <div class="workspace">
     <div class="notices">
       {#if error}
-        <p class="error" role="alert">{error}</p>
+        <ErrorNotice message={error.message} retry={error.retry} dismiss={() => (error = null)} />
       {/if}
       {#if toast}
-        {@const item = toast}
-        <div class="toast" role="status" data-state={item.state}>
-          <button type="button" class="toast-main" onclick={() => openToast(item)}>
-            {#if item.state === 'failed'}
-              <span>Download failed: <strong>{item.fileName}</strong></span>
-              <span class="toast-action">Show downloads</span>
-            {:else}
-              <span>Downloaded <strong>{item.fileName}</strong></span>
-              <span class="toast-action">{item.opensInFolder ? 'Show in folder' : 'Open'}</span>
-            {/if}
-          </button>
-          <button type="button" class="toast-close" aria-label="Dismiss" onclick={dismissToast}>×</button>
-        </div>
+        <DownloadToast item={toast} act={openToast} dismiss={dismissToast} />
       {/if}
     </div>
     <ContentArea bind:this={content}>
       <Settings open={selection.settingsOpen} {services} />
       <Downloads open={selection.downloadsOpen} {downloads} {services} />
       {#if !selection.settingsOpen && !selection.downloadsOpen && !selection.active}
-        <p class="empty" role="status">{opening ? `Opening ${opening.name}…` : 'Choose a messaging service to get started.'}</p>
+        <Welcome {services} {opening} select={activate} />
       {/if}
     </ContentArea>
   </div>
 </div>
 
 <style>
-  :global(:root) {
-    color-scheme: dark;
-    --chrome: #171b1a;
-    --settings-bg: #181d1a;
-    --surface: #202622;
-    --separator: #384039;
-    --text: #f0f3f0;
-    --muted: #b8c4bc;
-    --accent: #88dfbc;
-    --error: #ffd0bd;
-    --rail-width: 64px;
-    --tile-size: 44px;
-    --control-radius: 10px;
-  }
-  :global(*, *::before, *::after) { box-sizing: border-box; }
-  :global(body) {
-    margin: 0;
-    overflow: hidden;
-    background: var(--settings-bg);
-    color: var(--text);
-    font: 14px/1.45 'Segoe UI', system-ui, sans-serif;
-  }
-  :global(button:focus-visible, input:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
   .shell {
     display: grid;
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
@@ -273,49 +243,8 @@
     min-width: 0;
     min-height: 0;
   }
-  .workspace :global(main) { grid-row: 2; }
+  /* Notices sit above the content area and push the service page down.
+     Their height is never animated, because each frame would resize the native webview. */
   .notices { grid-row: 1; min-width: 0; }
-  .empty { margin: 24px; text-align: center; color: var(--muted); }
-  .error {
-    margin: 0;
-    padding: 8px 16px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--separator);
-    color: var(--error);
-    overflow-wrap: anywhere;
-  }
-  .toast {
-    display: flex;
-    align-items: stretch;
-    background: #26362f;
-    border-bottom: 1px solid #45594e;
-  }
-  .toast[data-state='failed'] { background: var(--surface); border-color: var(--separator); }
-  .toast button {
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    cursor: pointer;
-  }
-  .toast-main {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-width: 0;
-    padding: 8px 16px;
-    text-align: start;
-  }
-  .toast-main > span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .toast[data-state='failed'] .toast-main > span:first-child { color: var(--error); }
-  .toast-action { flex: none; color: var(--accent); font-weight: 600; }
-  .toast-close { width: 40px; color: var(--muted); font-size: 18px; }
-  .toast button:hover { background: rgb(255 255 255 / 0.05); }
-  .toast button:focus-visible { outline-offset: -2px; }
+  .workspace :global(main) { grid-row: 2; }
 </style>

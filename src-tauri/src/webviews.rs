@@ -1,10 +1,10 @@
-// Child creation, visibility and focus adapted from Cloister's src-tauri/src/runtime/webviews.rs.
-// Bounds placement is adapted from its src-tauri/src/platform/mod.rs.
+// Service webview creation, visibility, focus and bounds placement.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tauri::async_runtime::Mutex;
 use tauri::webview::{NewWindowFeatures, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Rect, State, Webview, WebviewUrl};
@@ -12,6 +12,7 @@ use url::Url;
 
 use crate::activation::{Activation, ActivationResult, Overlay};
 use crate::services::{Service, ServiceSpec};
+use crate::trace::link_trace;
 
 static NEXT_POPUP: AtomicU64 = AtomicU64::new(1);
 
@@ -298,7 +299,7 @@ fn ensure_loaded(
     let builder = WebviewBuilder::new(service.label, WebviewUrl::External(url))
         .data_directory(data_directory.clone())
         .focused(false)
-        .devtools(false)
+        .devtools(cfg!(debug_assertions))
         .on_download(crate::downloads::handler(app.clone(), service_id))
         .on_new_window(service_popup_handler(
             app.clone(),
@@ -310,7 +311,8 @@ fn ensure_loaded(
         ));
 
     let builder = if service_id.uses_profile_popups() {
-        let builder = builder.on_navigation(work_navigation);
+        let builder =
+            builder.on_navigation(traced_navigation(service.label.to_owned(), work_navigation));
         if service_id != Service::Slack {
             builder
                 .on_document_title_changed(crate::unread::title_handler(service_id))
@@ -331,7 +333,10 @@ fn ensure_loaded(
     } else {
         // Classroom and its identity providers run in the same profile, using
         // ordinary HTTPS navigation and the default WebView2 user agent.
-        builder.on_navigation(classroom_navigation)
+        builder.on_navigation(traced_navigation(
+            service.label.to_owned(),
+            classroom_navigation,
+        ))
     };
 
     // Child builders start visible. Keep the new child outside the client area until it is hidden.
@@ -375,6 +380,56 @@ fn work_navigation(url: &Url) -> bool {
                 .is_some_and(|host| host == "localhost" || host.ends_with(".localhost")))
 }
 
+/// Popups may also open the service's own blob: files, such as a document
+/// WhatsApp decrypted in the page. Main views keep their stricter rules.
+fn popup_navigation_allows(service: Service, url: &Url) -> bool {
+    work_navigation(url) || crate::links::service_blob(service, url)
+}
+
+/// Wraps a navigation rule so each decision appears in the link trace.
+fn traced_navigation(
+    label: String,
+    allow: impl Fn(&Url) -> bool + Send + 'static,
+) -> impl Fn(&Url) -> bool + Send + 'static {
+    move |url| {
+        let allowed = allow(url);
+        link_trace!(
+            "{label} navigate {} -> {}",
+            crate::trace::shown(url.as_str()),
+            if allowed { "allow" } else { "block" }
+        );
+        allowed
+    }
+}
+
+/// Runs an action on the main thread after the current WebView2 callback has
+/// returned. Closing a window from inside its own event handler is unsafe.
+pub(crate) fn after_callback(app: &AppHandle, action: impl FnOnce(&AppHandle) + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || action(&handle));
+    });
+}
+
+/// How long a hidden popup may wait for a document or a download. WhatsApp
+/// fetches and decrypts a file before it gives the window a URL, which can
+/// take well over ten seconds for a large file.
+const POPUP_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How a new service popup starts.
+enum PopupStart {
+    /// Shown at once.
+    Visible,
+    /// Hidden until its first destination is known (see links::windows).
+    #[cfg(windows)]
+    Pending(crate::links::PendingPopup),
+    /// A window opened to a file. Hidden until it shows a document, and
+    /// closed by the download handler if it turns into a download instead.
+    #[cfg(windows)]
+    File,
+}
+
 fn service_popup_handler(
     app: AppHandle,
     service: Service,
@@ -385,22 +440,52 @@ fn service_popup_handler(
     move |url, features| {
         let source_view = app.get_webview(&source_label);
         #[cfg(windows)]
-        let (intent, user_popup) = {
+        let request = requests.take(&url);
+        #[cfg(windows)]
+        let source = request
+            .as_ref()
+            .and_then(|data| data.source.clone())
+            .or_else(|| source_view.as_ref().and_then(|view| view.url().ok()));
+        #[cfg(windows)]
+        let user = request.as_ref().is_some_and(|data| data.user);
+        #[cfg(not(windows))]
+        let (source, user): (Option<Url>, bool) = (None, false);
+        let source_text = crate::trace::shown_opt(source.as_ref());
+        let decide = |decision: &str, branch: &str| {
+            link_trace!(
+                "{source_label} new-window url={} source={source_text} user={user} -> {decision} ({branch})",
+                crate::trace::shown(url.as_str())
+            );
+        };
+        #[cfg(windows)]
+        let (start, user_popup) = {
             use crate::links::{authentication_page, can_open_outside, BrowserLink, PendingPopup};
 
-            let request = requests.take(&url);
-            let fallback = || source_view.as_ref().and_then(|view| view.url().ok());
-            let source = request
-                .as_ref()
-                .and_then(|data| data.source.clone())
-                .or_else(fallback);
             let raw = request
                 .as_ref()
                 .map_or(url.as_str(), |data| data.raw.as_str());
-            let user = request.as_ref().is_some_and(|data| data.user);
             if let Some(link) = BrowserLink::from_activation(service, source.as_ref(), raw, user) {
+                decide("browser launch", "BrowserLink");
                 crate::links::windows::launch(&app, service, link);
                 return NewWindowResponse::Deny;
+            }
+
+            // Attachment links and the service's own blob: files open a window
+            // first. Every service gets one for a deliberate click.
+            if user
+                && source
+                    .as_ref()
+                    .is_some_and(|source| crate::links::file_destination(service, source, &url))
+            {
+                return create_popup(
+                    &app,
+                    service,
+                    &profile,
+                    features,
+                    PopupStart::File,
+                    &decide,
+                    "file window",
+                );
             }
 
             if url.as_str() == "about:blank" {
@@ -408,10 +493,11 @@ fn service_popup_handler(
                     (user && can_open_outside(service, source))
                         || (service.uses_profile_popups() && authentication_page(service, source))
                 }) else {
+                    decide("Deny", "about:blank without trusted source");
                     return NewWindowResponse::Deny;
                 };
                 (
-                    Some(PendingPopup {
+                    PopupStart::Pending(PendingPopup {
                         source,
                         initiated_by_user: user,
                     }),
@@ -423,44 +509,66 @@ fn service_popup_handler(
                     .is_some_and(|source| can_open_outside(service, source))
                     && !crate::links::internal_destination(service, &url)
                 {
+                    decide("Deny", "not internal and not a browser link");
                     return NewWindowResponse::Deny;
                 }
-                (None, user)
+                (PopupStart::Visible, user)
             }
         };
+        #[cfg(not(windows))]
+        let (start, user_popup) = (PopupStart::Visible, false);
 
-        #[cfg(not(windows))]
-        let deferred = false;
-        #[cfg(not(windows))]
-        let user_popup = false;
-        #[cfg(windows)]
-        let deferred = intent.is_some();
+        let deferred = !matches!(start, PopupStart::Visible);
         if !service.uses_profile_popups() && !deferred {
             let within_service = user_popup && crate::links::service_document(service, &url);
             if classroom_navigation(&url) && (within_service || service == Service::Classroom) {
+                decide(
+                    "Deny + navigate opener",
+                    "non-profile service, same-service page",
+                );
                 if let Some(view) = source_view {
                     let _ = view.navigate(url);
                 }
+            } else {
+                decide("Deny", "non-profile service");
             }
             return NewWindowResponse::Deny;
         }
         if !work_navigation(&url) {
+            decide("Deny", "work_navigation rejected");
             return NewWindowResponse::Deny;
         }
-        match open_service_popup(
-            &app,
-            service,
-            &profile,
-            features,
-            #[cfg(windows)]
-            intent,
-        ) {
-            Ok(Some(window)) => NewWindowResponse::Create { window },
-            Ok(None) => NewWindowResponse::Deny,
-            Err(_) => {
-                eprintln!("Could not open the {} web popup.", service.spec().name);
-                NewWindowResponse::Deny
-            }
+        let branch = if deferred {
+            "hidden pending popup"
+        } else {
+            "profile popup"
+        };
+        create_popup(&app, service, &profile, features, start, &decide, branch)
+    }
+}
+
+fn create_popup(
+    app: &AppHandle,
+    service: Service,
+    profile: &Path,
+    features: NewWindowFeatures,
+    start: PopupStart,
+    decide: &dyn Fn(&str, &str),
+    branch: &str,
+) -> NewWindowResponse<tauri::Wry> {
+    match open_service_popup(app, service, profile, features, start) {
+        Ok(Some(window)) => {
+            decide(&format!("Create {}", window.label()), branch);
+            NewWindowResponse::Create { window }
+        }
+        Ok(None) => {
+            decide("Deny", "shell hidden or minimized");
+            NewWindowResponse::Deny
+        }
+        Err(_) => {
+            decide("Deny", "popup build failed");
+            eprintln!("Could not open the {} web popup.", service.spec().name);
+            NewWindowResponse::Deny
         }
     }
 }
@@ -470,7 +578,7 @@ fn open_service_popup(
     service: Service,
     profile: &Path,
     features: NewWindowFeatures,
-    #[cfg(windows)] intent: Option<crate::links::PendingPopup>,
+    start: PopupStart,
 ) -> tauri::Result<Option<tauri::WebviewWindow>> {
     // The shell already contains child webviews when a service requests a popup.
     // Tauri's single-webview window lookup therefore cannot resolve its owner.
@@ -486,10 +594,7 @@ fn open_service_popup(
     let label = format!("{}-popup-{sequence}", spec.label);
     #[cfg(windows)]
     let requests = crate::links::windows::PopupRequests::default();
-    #[cfg(windows)]
-    let visible = intent.is_none();
-    #[cfg(not(windows))]
-    let visible = true;
+    let visible = matches!(start, PopupStart::Visible);
     let builder = tauri::WebviewWindowBuilder::new(
         app,
         &label,
@@ -511,14 +616,43 @@ fn open_service_popup(
     let window = builder
         .window_features(features)
         .data_directory(profile.to_path_buf())
-        .devtools(false)
-        .on_navigation(work_navigation)
+        .devtools(cfg!(debug_assertions))
+        .on_navigation(traced_navigation(label.clone(), move |url: &Url| {
+            popup_navigation_allows(service, url)
+        }))
+        .on_page_load(|window, load| {
+            let finished = load.event() == PageLoadEvent::Finished;
+            link_trace!(
+                "{} page {} {}",
+                window.label(),
+                if finished { "finished" } else { "started" },
+                crate::trace::shown(load.url().as_str())
+            );
+            // A hidden popup is shown once it displays a document. One that
+            // turned into a download stays blank, and the download handler
+            // closes it when the file is saved.
+            if finished && load.url().as_str() != "about:blank" {
+                let label = window.label().to_owned();
+                after_callback(window.app_handle(), move |app| {
+                    let Some(window) = app.get_webview_window(&label) else {
+                        return;
+                    };
+                    if !window.is_visible().unwrap_or(true)
+                        && !crate::downloads::popup_busy(app, &label)
+                    {
+                        link_trace!("{label} shows a document -> show popup");
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                });
+            }
+        })
         .on_download(crate::downloads::handler(app.clone(), service))
         .on_new_window(service_popup_handler(
             app.clone(),
             service,
             profile.to_path_buf(),
-            label,
+            label.clone(),
             #[cfg(windows)]
             requests.clone(),
         ))
@@ -526,8 +660,37 @@ fn open_service_popup(
 
     restrict_remote(window.as_ref(), true, true);
     #[cfg(windows)]
-    crate::links::windows::attach(window.as_ref(), service, requests, intent);
+    crate::links::windows::attach(
+        window.as_ref(),
+        service,
+        requests,
+        match start {
+            PopupStart::Pending(intent) => Some(intent),
+            _ => None,
+        },
+    );
+    if !visible {
+        close_when_unused(app, label);
+    }
     Ok(Some(window))
+}
+
+/// Closes a hidden popup that neither showed a document nor started a
+/// download in time. A popup that is still saving a file is left alone.
+fn close_when_unused(app: &AppHandle, label: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(POPUP_TIMEOUT);
+        after_callback(&app, move |app| {
+            let Some(window) = app.get_webview_window(&label) else {
+                return;
+            };
+            if !window.is_visible().unwrap_or(false) && !crate::downloads::popup_busy(app, &label) {
+                link_trace!("{label} hidden popup unused after {POPUP_TIMEOUT:?} -> close");
+                let _ = window.close();
+            }
+        });
+    });
 }
 
 fn restrict_remote(_webview: &Webview, _block_external_schemes: bool, _popup: bool) {
@@ -564,6 +727,15 @@ fn restrict_remote(_webview: &Webview, _block_external_schemes: bool, _popup: bo
             if _popup {
                 let _ = view.add_WindowCloseRequested(
                     &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+                        // A window opened only to fetch a file asks to close as
+                        // soon as its download starts. Closing it then destroys
+                        // the WebView2 that reports the download's completion,
+                        // so the download handler closes it once the file is saved.
+                        if crate::downloads::popup_busy(&app, &label) {
+                            link_trace!("{label} close requested while saving -> keep");
+                            return Ok(());
+                        }
+                        link_trace!("{label} close requested -> close");
                         if let Some(window) = app.get_webview_window(&label) {
                             let _ = window.close();
                         }
@@ -658,6 +830,34 @@ mod tests {
             "http://example.test/",
         ] {
             assert!(!work_navigation(&Url::parse(address).unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn popups_may_open_their_services_blob_files_and_nothing_riskier() {
+        let allows =
+            |service, raw: &str| popup_navigation_allows(service, &Url::parse(raw).unwrap());
+        assert!(allows(
+            Service::WhatsApp,
+            "blob:https://web.whatsapp.com/1b2c3d4e-0000-4000-8000-000000000000"
+        ));
+        assert!(allows(
+            Service::Discord,
+            "https://cdn.discordapp.com/attachments/1/2/a.pdf"
+        ));
+        assert!(allows(Service::WhatsApp, "about:blank"));
+        for (service, raw) in [
+            (Service::Discord, "blob:https://web.whatsapp.com/1b2c3d4e"),
+            (Service::WhatsApp, "blob:https://example.com/1b2c3d4e"),
+            (Service::WhatsApp, "blob:null/1b2c3d4e"),
+            (Service::WhatsApp, "http://localhost:1420/"),
+            (Service::WhatsApp, "https://tauri.localhost/"),
+            (Service::WhatsApp, "https://user:pass@web.whatsapp.com/"),
+            (Service::WhatsApp, "whatsapp://send?phone=1"),
+            (Service::WhatsApp, "file:///C:/Users/"),
+            (Service::WhatsApp, "data:text/html,hi"),
+        ] {
+            assert!(!allows(service, raw), "{service:?} {raw}");
         }
     }
 }

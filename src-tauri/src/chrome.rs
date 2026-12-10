@@ -30,9 +30,9 @@ pub fn dismiss_tooltip(_window: &Window) {
     windows::dismiss_tooltip(_window);
 }
 
-pub fn style_caption(_window: &Window) {
+pub fn style_caption(_window: &Window, _palette: crate::appearance::Palette) {
     #[cfg(windows)]
-    windows::style_caption(_window);
+    windows::style_caption(_window, _palette);
 }
 
 #[cfg(windows)]
@@ -43,7 +43,10 @@ mod windows {
     use windows_sys::Win32::{
         Foundation::{HWND, POINT},
         Graphics::{
-            Dwm::{DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR},
+            Dwm::{
+                DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+            },
             Gdi::ClientToScreen,
         },
         UI::{
@@ -68,7 +71,12 @@ mod windows {
         static RAIL_TOOLTIP: Cell<HWND> = const { Cell::new(null_mut()) };
     }
 
-    pub(super) fn style_caption(window: &Window) {
+    /// COLORREF stores red in the low byte.
+    fn colorref([r, g, b]: [u8; 3]) -> u32 {
+        u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16)
+    }
+
+    pub(super) fn style_caption(window: &Window, palette: crate::appearance::Palette) {
         let Ok(handle) = window.hwnd() else { return };
         let mut contrast = HIGHCONTRASTW {
             cbSize: size_of::<HIGHCONTRASTW>() as u32,
@@ -86,9 +94,11 @@ mod windows {
                 return;
             }
             // Color the Windows caption without changing the provider WebView2 theme.
+            // The dark-mode attribute only affects this frame's caption buttons.
             for (attribute, color) in [
-                (DWMWA_CAPTION_COLOR, 0x001a_1b17u32), // #171B1A in COLORREF order
-                (DWMWA_TEXT_COLOR, 0x00f0_f3f0u32),
+                (DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(palette.dark)),
+                (DWMWA_CAPTION_COLOR, colorref(palette.rail)),
+                (DWMWA_TEXT_COLOR, colorref(palette.foreground)),
             ] {
                 DwmSetWindowAttribute(
                     handle.0,

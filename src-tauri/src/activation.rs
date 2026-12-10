@@ -1,4 +1,4 @@
-// Latest-request activation adapted from Cloister's src-tauri/src/runtime/activation.rs.
+// Latest-request activation: only the most recent service request takes effect.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use serde::{Deserialize, Serialize};

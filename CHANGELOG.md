@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.3.1
+
+### Attachment downloads
+
+What was wrong: in v0.3.0, clicking an attachment in Discord did nothing. No window opened, no file was saved, and nothing appeared in Downloads. Two faults caused it, and fixing them exposed two more.
+
+- **Clicks were swallowed.** `tauri-plugin-opener` added a click script to every webview, service views included. It cancelled each `target="_blank"` link and sent an IPC call that service views cannot make, so WebView2 never saw the click. The script is turned off with `open_js_links_on_click(false)`. The shell never used it, and links are routed in `links.rs`.
+- **File windows were refused.** Discord, WhatsApp and Telegram denied every new window to a file host. Each service now has a named list of attachment hosts (`attachment_host`), and `internal_destination` uses that list so the two cannot drift. A deliberate click to an attachment host, or to a `blob:` file created by the service's own page (`same_service_blob`), opens a hidden service popup for every service. The popup is shown only if it displays a document. Scripted popups stay blocked.
+- **Downloads stuck on Saving.** Chromium closes a popup that only fetched a file and hands its download to the page that opened it, so WebView2 never reports the download finishing. Such a popup is now kept hidden until its file arrives at the destination Messaging chose. WebView2 writes to a temporary file and renames it on completion, so the arrival marks the download done, and the popup then closes. If the file never arrives, for example after a network failure, the row is marked failed after six hours, or at the next restart.
+- **A second Downloads panel.** WebView2's built-in Downloads flyout opened over the service when a download was handed back. It is now closed as soon as it opens.
+- Popups may navigate to their service's own `blob:` files, so WhatsApp's `window.open('')` then `w.location = blobUrl` pattern is no longer cancelled. A pending popup whose first destination is such a file waits for a document or a download instead of closing.
+- Hidden popups wait 60 seconds for a document or download instead of 10 seconds, since WhatsApp decrypts a file before it opens it.
+- How it was found: a trace of every popup, navigation and download decision, which debug builds always print and release builds print when `MESSAGING_DEBUG_LINKS=1` is set, read while clicking attachments in a signed-in Discord. Debug builds also enable DevTools in service views and popups.
+- Checked in signed-in Discord: file names, Download icons, the same file twice and an archive. A Gmail attachment and a WhatsApp document saved from the chat still work. WhatsApp documents that open a window first have not been checked on their own.
+- New unit tests cover `same_service_blob`, `attachment_host`, `file_destination` and popup navigation.
+
+### Interface revamp
+
+- Rebuilt the shell interface with shadcn-svelte components on Tailwind CSS v4 and Lucide icons. Fonts and icons are bundled locally.
+- Added Graphite, Lamplight, Midnight and Paper themes and a Match Windows option, chosen in Settings → Appearance with live previews. The choice is saved in `appearance.json`, applied before the window is shown, and recolours the native title bar and window background. Service pages are not affected.
+- Redesigned the rail with clear hover, pressed, selected, opening and focus states, ringed unread badges and a saving ring on Downloads.
+- Errors now appear as an alert above the content with a Retry button. The download strip gained Open, Show in folder or Show downloads, and its 8 second countdown pauses on hover or focus.
+- Added a start screen with all eight services and a spinner while a service opens.
+- Reorganised Settings into Appearance, Windows startup and tray, Services and About. Switches update at once and roll back on failure.
+- Downloads are grouped by day with file-type icons, relative times, a row menu and a program badge. Focus returns to the heading when rows are removed, and Esc in a menu closes only the menu.
+- Added `pnpm test` (Vitest) with contrast checks for every theme, and Rust tests for theme persistence.
+- Verified under the production CSP in Microsoft Edge and in a custom-protocol build of the app. Signed-in service checks, and a Windows high contrast pass on real hardware, are pending.
+
 ## v0.3.0
 
 - Added in-app downloads. Files from every service view and service popup save to the Windows Downloads folder instead of doing nothing.

@@ -1,4 +1,4 @@
-// WinRT click routing adapted from Cloister's src-tauri/src/platform/toast.rs.
+// WinRT toast click routing back to the service that raised the notification.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
 use std::{

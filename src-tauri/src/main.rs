@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activation;
+mod appearance;
 mod chrome;
 mod desktop;
 mod downloads;
@@ -10,10 +11,9 @@ mod profile;
 mod services;
 mod settings;
 mod startup;
+mod trace;
 mod unread;
 mod webviews;
-
-use tauri::Manager;
 
 fn main() {
     let minimized = startup::minimized_launch(std::env::args_os());
@@ -21,7 +21,15 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             startup::second_launch(app, args);
         }))
-        .plugin(tauri_plugin_opener::init())
+        // The plugin's default click script runs in every webview, service views
+        // included. It cancels each target="_blank" link and asks for an IPC
+        // call those views cannot make, so attachment links did nothing.
+        // Link routing lives in links.rs and webviews.rs instead.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([startup::MINIMIZED_FLAG])
@@ -32,10 +40,11 @@ fn main() {
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
         .manage(downloads::Downloads::default())
+        .manage(appearance::Appearance::default())
         .setup(move |app| {
-            if let Some(window) = app.get_window("shell") {
-                chrome::style_caption(&window);
-            }
+            // Colour the caption before the window is first shown.
+            let theme = appearance::load(app.handle());
+            appearance::apply(app.handle(), theme);
             notifications::setup(app);
             downloads::setup(app.handle());
             let tray_available = desktop::setup(app);
@@ -65,7 +74,9 @@ fn main() {
             downloads::open_download,
             downloads::reveal_download,
             downloads::remove_download,
-            downloads::clear_finished_downloads
+            downloads::clear_finished_downloads,
+            appearance::appearance_settings,
+            appearance::set_theme
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Messaging")
