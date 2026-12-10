@@ -97,26 +97,60 @@ pub fn authentication_page(service: Service, url: &Url) -> bool {
             }))
 }
 
+/// Hosts that serve a service's attachments. A window opened to one of these
+/// shows a file or turns into a download.
+pub fn attachment_host(service: Service, url: &Url) -> bool {
+    if url.scheme() != "https"
+        || url.port().is_some()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    match service {
+        Service::Discord => matches!(host, "cdn.discordapp.com" | "media.discordapp.net"),
+        Service::Slack => matches!(host, "files.slack.com" | "slack-files.com"),
+        Service::Gmail => domain(host, "mail-attachment.googleusercontent.com"),
+        Service::Messenger => domain(host, "fbcdn.net") || domain(host, "fbsbx.com"),
+        _ => false,
+    }
+}
+
+/// A blob: URL created by one of the service's own pages, such as a file
+/// WhatsApp decrypted in the page.
+pub fn service_blob(service: Service, url: &Url) -> bool {
+    url.scheme() == "blob"
+        && Url::parse(url.path()).is_ok_and(|inner| service_document(service, &inner))
+}
+
+/// A service blob created by the same origin as the page that asked for it.
+pub fn same_service_blob(service: Service, source: &Url, url: &Url) -> bool {
+    let origin = source.origin();
+    service_blob(service, url) && origin.is_tuple() && url.origin() == origin
+}
+
+/// A window the user opened to see or save one of the service's files.
+pub fn file_destination(service: Service, source: &Url, url: &Url) -> bool {
+    service_document(service, source)
+        && (attachment_host(service, url) || same_service_blob(service, source, url))
+}
+
 pub fn internal_destination(service: Service, url: &Url) -> bool {
-    if service_document(service, url) || authentication_page(service, url) {
+    if service_document(service, url)
+        || authentication_page(service, url)
+        || attachment_host(service, url)
+    {
         return true;
     }
     if url.scheme() != "https" || url.port().is_some() {
         return false;
     }
     match service {
-        Service::Discord => matches!(
-            url.host_str(),
-            Some("discord.gg" | "cdn.discordapp.com" | "media.discordapp.net")
-        ),
+        Service::Discord => url.host_str() == Some("discord.gg"),
         Service::WhatsApp => matches!(url.host_str(), Some("wa.me" | "api.whatsapp.com")),
-        Service::Slack => matches!(url.host_str(), Some("files.slack.com" | "slack-files.com")),
-        Service::Gmail => url
-            .host_str()
-            .is_some_and(|host| domain(host, "mail-attachment.googleusercontent.com")),
-        Service::Messenger => url
-            .host_str()
-            .is_some_and(|host| domain(host, "fbcdn.net") || domain(host, "fbsbx.com")),
         _ => false,
     }
 }
@@ -264,6 +298,118 @@ mod tests {
             }
         }
         assert_eq!(launches, [DRIVE]);
+    }
+
+    #[test]
+    fn same_service_blob_accepts_only_the_pages_own_blobs() {
+        let chat = Url::parse("https://web.whatsapp.com/").unwrap();
+        let blob = |raw: &str| Url::parse(raw).unwrap();
+        let own = blob("blob:https://web.whatsapp.com/1b2c3d4e-0000-4000-8000-000000000000");
+        assert!(same_service_blob(Service::WhatsApp, &chat, &own));
+        assert!(service_blob(Service::WhatsApp, &own));
+
+        for other in [
+            "blob:https://example.com/1b2c3d4e",
+            "blob:https://web.whatsapp.com.example.com/1b2c3d4e",
+            "blob:http://web.whatsapp.com/1b2c3d4e",
+            "blob:null/1b2c3d4e",
+            "data:application/pdf;base64,JVBERi0xLjQK",
+            "https://web.whatsapp.com/1b2c3d4e",
+        ] {
+            assert!(
+                !same_service_blob(Service::WhatsApp, &chat, &blob(other)),
+                "{other}"
+            );
+        }
+        // The blob belongs to WhatsApp, not to the service asking for it.
+        let discord = Url::parse(DISCORD).unwrap();
+        assert!(!same_service_blob(Service::Discord, &discord, &own));
+        assert!(!same_service_blob(
+            Service::WhatsApp,
+            &Url::parse("https://example.com/").unwrap(),
+            &own
+        ));
+    }
+
+    #[test]
+    fn attachment_hosts_are_files_and_invites_or_other_sites_are_not() {
+        let file = |service, raw: &str| attachment_host(service, &Url::parse(raw).unwrap());
+        assert!(file(
+            Service::Discord,
+            "https://cdn.discordapp.com/attachments/1/2/report.pdf?ex=1"
+        ));
+        assert!(file(
+            Service::Discord,
+            "https://media.discordapp.net/attachments/1/2/a.png"
+        ));
+        assert!(file(
+            Service::Slack,
+            "https://files.slack.com/files-pri/T1/x.pdf"
+        ));
+        assert!(file(
+            Service::Gmail,
+            "https://mail-attachment.googleusercontent.com/attachment/u/0/"
+        ));
+        assert!(file(
+            Service::Messenger,
+            "https://scontent.xx.fbcdn.net/v/a.jpg"
+        ));
+        for (service, raw) in [
+            (Service::Discord, "https://discord.gg/invite"),
+            (Service::Discord, "https://example.com/report.pdf"),
+            (
+                Service::Discord,
+                "http://cdn.discordapp.com/attachments/1/2/a.pdf",
+            ),
+            (
+                Service::Discord,
+                "https://cdn.discordapp.com:8443/attachments/1/2/a.pdf",
+            ),
+            (
+                Service::Discord,
+                "https://user@cdn.discordapp.com/attachments/1/2/a.pdf",
+            ),
+            (
+                Service::Discord,
+                "https://cdn.discordapp.com.example.com/a.pdf",
+            ),
+            (
+                Service::Slack,
+                "https://cdn.discordapp.com/attachments/1/2/a.pdf",
+            ),
+            (
+                Service::WhatsApp,
+                "https://cdn.discordapp.com/attachments/1/2/a.pdf",
+            ),
+            (Service::Gmail, "https://googleusercontent.com/a.pdf"),
+        ] {
+            assert!(!file(service, raw), "{service:?} {raw}");
+        }
+        // Invites stay with Discord but are not files.
+        let invite = Url::parse("https://discord.gg/invite").unwrap();
+        assert!(internal_destination(Service::Discord, &invite));
+    }
+
+    #[test]
+    fn file_windows_need_a_service_page_as_their_source() {
+        let channel = Url::parse(DISCORD).unwrap();
+        let pdf = Url::parse("https://cdn.discordapp.com/attachments/1/2/report.pdf").unwrap();
+        assert!(file_destination(Service::Discord, &channel, &pdf));
+        let sign_in = Url::parse("https://accounts.google.com/").unwrap();
+        assert!(!file_destination(Service::Discord, &sign_in, &pdf));
+        for raw in [
+            "https://discord.gg/invite",
+            "https://example.com/a.pdf",
+            DISCORD,
+        ] {
+            assert!(
+                !file_destination(Service::Discord, &channel, &Url::parse(raw).unwrap()),
+                "{raw}"
+            );
+        }
+        let chat = Url::parse("https://web.whatsapp.com/").unwrap();
+        let own = Url::parse("blob:https://web.whatsapp.com/1b2c3d4e").unwrap();
+        assert!(file_destination(Service::WhatsApp, &chat, &own));
     }
 
     #[test]
