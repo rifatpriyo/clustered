@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.3.1 (unreleased)
+
+- Discord attachments now download. Clicking a file name or its Download icon did nothing, for two reasons:
+  - `tauri-plugin-opener` added a click script to every webview, service views included. It cancelled each `target="_blank"` link and sent an IPC call that service views cannot make. The script is now turned off. The shell never used it, and links are routed in `links.rs`.
+  - Discord, WhatsApp and Telegram denied every new window to a file host. A deliberate click on an attachment link, or on a service's own `blob:` file, now opens a hidden service popup for every service. It is shown only if it displays a document.
+- Popups may navigate to their service's own `blob:` files, so WhatsApp's `window.open('')` then `w.location = blobUrl` pattern is no longer cancelled. Checks in signed-in WhatsApp are pending.
+- Chromium closes a popup that only fetched a file and hands its download to the page that opened it, so WebView2 never reports that download finishing. Such a popup is kept hidden until its file arrives at its destination, then the download is marked done and the popup closes. If the file never arrives, for example after a network failure, the row stays on Saving for up to six hours and is then marked failed. A restart marks it failed sooner.
+- WebView2's built-in Downloads flyout no longer opens over a service. Messaging lists downloads in its own pane.
+- Hidden popups wait 60 seconds for a document or download instead of 10 seconds, since WhatsApp decrypts a file before it opens it.
+- Set `MESSAGING_DEBUG_LINKS=1` to trace popup, navigation and download decisions to the console. Debug builds always trace, and debug builds enable DevTools in service views and popups.
+
 ## Unreleased: interface revamp
 
 - Rebuilt the shell interface with shadcn-svelte components on Tailwind CSS v4 and Lucide icons. Fonts and icons are bundled locally.

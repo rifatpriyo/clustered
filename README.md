@@ -69,8 +69,9 @@ flowchart LR
 
 ### Works everywhere a file can come from
 
-- **Every service and every popup.** Attachments that open in a popup first, as Gmail, Slack and Discord file hosts do, are handled the same way as downloads in the main view.
-- **blob: and data: links**, as used by WhatsApp Web and other in-page generated files, save like ordinary links.
+- **Every service and every popup.** Downloads in a service view or in a popup window it opens are saved the same way.
+- **Attachments that open a window first.** Since v0.3.1, clicking a Discord attachment, or a file on another service's file host, opens a hidden Messaging window. A file that downloads saves with no window left behind. A file the site shows instead, such as an inline PDF or image, appears in that window. Before v0.3.1 these clicks did nothing in Discord.
+- **blob: and data: links**, as used by WhatsApp Web and other in-page generated files, save like ordinary links when the page downloads them directly. Since v0.3.1 a window that WhatsApp Web opens for one of its own blob: files is allowed too. This has not yet been checked in a signed-in WhatsApp.
 - **Same file twice?** The second copy becomes `report (1).pdf`, then `report (2).pdf`, and so on. Two downloads running at once never claim the same name.
 - **No Downloads folder?** It is created.
 
