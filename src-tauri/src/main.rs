@@ -21,7 +21,15 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             startup::second_launch(app, args);
         }))
-        .plugin(tauri_plugin_opener::init())
+        // The plugin's default click script runs in every webview, service views
+        // included. It cancels each target="_blank" link and asks for an IPC
+        // call those views cannot make, so attachment links did nothing.
+        // Link routing lives in links.rs and webviews.rs instead.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(
             tauri_plugin_autostart::Builder::new()
                 .args([startup::MINIMIZED_FLAG])
