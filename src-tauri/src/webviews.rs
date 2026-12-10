@@ -326,17 +326,19 @@ fn ensure_loaded(
                     }
                 })
         } else {
-            builder
+            builder.on_document_title_changed(crate::unread::title_handler(service_id))
         }
     } else if service_id.supports_preferences() {
         builder.on_document_title_changed(crate::unread::title_handler(service_id))
     } else {
         // Classroom and its identity providers run in the same profile, using
         // ordinary HTTPS navigation and the default WebView2 user agent.
-        builder.on_navigation(traced_navigation(
-            service.label.to_owned(),
-            classroom_navigation,
-        ))
+        builder
+            .on_document_title_changed(crate::unread::title_handler(service_id))
+            .on_navigation(traced_navigation(
+                service.label.to_owned(),
+                classroom_navigation,
+            ))
     };
 
     // Child builders start visible. Keep the new child outside the client area until it is hidden.
