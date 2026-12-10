@@ -20,7 +20,11 @@ pub fn enabled() -> bool {
 pub fn shown(raw: &str) -> String {
     match Url::parse(raw) {
         Ok(url) => crate::downloads::stored_url(&url),
-        Err(_) if raw.get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:")) => {
+        Err(_)
+            if raw
+                .get(..5)
+                .is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:")) =>
+        {
             "data:…".into()
         }
         Err(_) => raw.chars().take(256).collect(),

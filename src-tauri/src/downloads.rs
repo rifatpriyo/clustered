@@ -1,10 +1,11 @@
 // In-app download handling for service webviews and their popup windows.
 
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
@@ -80,7 +81,11 @@ pub struct Download {
 }
 
 #[derive(Default)]
-pub struct Downloads(Mutex<History>);
+pub struct Downloads {
+    history: Mutex<History>,
+    /// Blank popups that turned into downloads, with the number still saving.
+    popups: Mutex<HashMap<String, usize>>,
+}
 
 #[derive(Default)]
 struct History {
@@ -91,10 +96,64 @@ struct History {
 
 impl Downloads {
     fn lock(&self) -> MutexGuard<'_, History> {
-        self.0
+        self.history
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+
+    fn popups(&self) -> MutexGuard<'_, HashMap<String, usize>> {
+        self.popups
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn popup_started(&self, label: &str) {
+        *self.popups().entry(label.to_owned()).or_default() += 1;
+    }
+
+    /// Returns true when the popup has no other download still saving.
+    fn popup_stopped(&self, label: &str) -> Option<bool> {
+        let mut popups = self.popups();
+        let count = popups.get_mut(label)?;
+        *count = count.saturating_sub(1);
+        let idle = *count == 0;
+        if idle {
+            popups.remove(label);
+        }
+        Some(idle)
+    }
+}
+
+/// True while a popup that turned into a download is still saving it.
+pub fn popup_busy(app: &AppHandle, label: &str) -> bool {
+    app.state::<Downloads>().popups().contains_key(label)
+}
+
+/// A popup window that never showed a page: it opened only to fetch a file.
+fn blank_popup(webview: &Webview) -> bool {
+    webview.label().contains("-popup-")
+        && webview.url().is_ok_and(|url| url.as_str() == "about:blank")
+}
+
+fn hide_popup(app: &AppHandle, label: &str) {
+    let label = label.to_owned();
+    crate::webviews::after_callback(app, move |app| {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.hide();
+        }
+    });
+}
+
+/// Closes the popup once its downloads have finished. Closing it earlier
+/// could cancel the download in WebView2.
+fn close_popup(app: &AppHandle, label: &str) {
+    let label = label.to_owned();
+    crate::webviews::after_callback(app, move |app| {
+        if let Some(window) = app.get_webview_window(&label) {
+            link_trace!("{label} download done -> close blank popup");
+            let _ = window.close();
+        }
+    });
 }
 
 impl History {
@@ -203,9 +262,26 @@ pub fn handler(
                 destination.display(),
                 crate::trace::shown_opt(webview.url().ok().as_ref())
             );
+            // A file window that turned into a download has nothing to show.
+            let blank = blank_popup(&webview);
+            if blank {
+                app.state::<Downloads>().popup_started(webview.label());
+                hide_popup(&app, webview.label());
+            }
             match requested(&app, service, &url, destination) {
                 Ok(()) => {
-                    link_trace!("{} download saving to {}", webview.label(), destination.display());
+                    link_trace!(
+                        "{} download saving to {}",
+                        webview.label(),
+                        destination.display()
+                    );
+                    if blank {
+                        watch_for_file(
+                            app.clone(),
+                            webview.label().to_owned(),
+                            destination.clone(),
+                        );
+                    }
                     true
                 }
                 Err(error) => {
@@ -213,6 +289,11 @@ pub fn handler(
                         "Could not start a {} download. {error}",
                         service.spec().name
                     );
+                    if blank
+                        && app.state::<Downloads>().popup_stopped(webview.label()) == Some(true)
+                    {
+                        close_popup(&app, webview.label());
+                    }
                     false
                 }
             }
@@ -222,13 +303,84 @@ pub fn handler(
                 "{} download finished url={} path={} success={success}",
                 webview.label(),
                 stored_url(&url),
-                path.as_deref().map_or_else(|| "-".into(), |path| path.display().to_string())
+                path.as_deref()
+                    .map_or_else(|| "-".into(), |path| path.display().to_string())
             );
             finished(&app, service, &url, path, success);
+            if app.state::<Downloads>().popup_stopped(webview.label()) == Some(true) {
+                close_popup(&app, webview.label());
+            }
             true
         }
         _ => true,
     }
+}
+
+/// How long to watch for a file saved from a blank popup.
+const FILE_WATCH_LIMIT: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Chromium closes a popup that opened only to fetch a file and hands the
+/// download to the page that opened it. WebView2 then never reports the
+/// download's completion. Chromium writes the file under a temporary name and
+/// moves it to its destination when it is complete, and the destination was
+/// free when the download started, so its arrival marks the download done.
+fn watch_for_file(app: AppHandle, label: String, path: PathBuf) {
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let arrived = path.is_file();
+            if !arrived && started.elapsed() < FILE_WATCH_LIMIT {
+                if still_saving(&app, &path) {
+                    continue;
+                }
+                return;
+            }
+            link_trace!(
+                "{label} watched file {} -> {}",
+                path.display(),
+                if arrived { "arrived" } else { "gave up" }
+            );
+            settle(&app, &path, arrived);
+            if app.state::<Downloads>().popup_stopped(&label) == Some(true) {
+                close_popup(&app, &label);
+            }
+            return;
+        }
+    });
+}
+
+fn still_saving(app: &AppHandle, path: &Path) -> bool {
+    app.state::<Downloads>()
+        .lock()
+        .entries
+        .iter()
+        .any(|entry| entry.state == DownloadState::Saving && same_path(&entry.path, path))
+}
+
+/// Marks the download saving to this path done or failed. Does nothing when
+/// WebView2 already reported it.
+fn settle(app: &AppHandle, path: &Path, success: bool) {
+    let downloads = app.state::<Downloads>();
+    let snapshot = {
+        let mut history = downloads.lock();
+        let Some(entry) = history
+            .entries
+            .iter_mut()
+            .find(|entry| entry.state == DownloadState::Saving && same_path(&entry.path, path))
+        else {
+            return;
+        };
+        entry.state = if success {
+            DownloadState::Done
+        } else {
+            DownloadState::Failed
+        };
+        entry.finished_at = Some(now());
+        history.persist();
+        history.newest_first()
+    };
+    publish(app, snapshot);
 }
 
 fn requested(
