@@ -4,11 +4,37 @@ Every notable change to Messaging, newest first. Dates are in `YYYY-MM-DD` form.
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [v0.3.2](#v032) | 2026-12-10 | Unread badges for Discord, Gmail work and school accounts, and Slack |
 | [v0.3.1](#v031) | 2026-12-10 | Attachments download when clicked · five themes and a redesigned shell |
 | [v0.3.0](#v030) | 2026-12-10 | Downloads inside Messaging, with a Downloads pane and history |
 | [v0.2.1](#v021) | 2026-12-06 | External links open in the default browser |
 | [v0.2.0](#v020) | 2026-12-06 | New shell and Settings pane · Messenger and Gmail |
 | [v0.1.0](#v010) | 2026-12-06 | The first eight-service build |
+
+---
+
+## v0.3.2
+
+**2026-12-10** · The sidebar shows unread counts for more services.
+
+### 🐛 Fixed: unread badges only appeared for WhatsApp
+
+The sidebar reads each service's unread count from its page title. The parser only accepted a few exact title formats, and most services use different ones.
+
+| What went wrong | How it was fixed |
+| --- | --- |
+| **Discord** writes the current page after its name, as in `(261) Discord \| Friends`. The parser accepted only a bare `Discord`. | Titles that start with `Discord \| ` count too. A leading `•` (unread without a count) shows a dot. |
+| **Gmail** work and school accounts end their title with the organisation's mail name, not `Gmail`, and write large counts with a comma, as in `Inbox (1,466)`. | Any product name after the account is accepted, and thousands separators are read when each group has three digits. |
+| **Slack** never reported its title, so it could not show a badge. | Slack reports its title. A leading `*` (unread) or `!` (mention) shows a dot, since Slack's title has no number. |
+| **Classroom** never reported its title. | It reports its title for tracing. It has no unread count in its title, so it shows no badge. |
+
+A dot is announced to screen readers as "unread messages" instead of "• unread".
+
+**How it was found.** The debug trace now logs each service's title shape, with contact, chat and account names masked as `x`. Reading it showed the formats above.
+
+**Checked** in the running app. The Discord dot and the Slack markers are covered by tests but were not seen in a real title.
+
+**Tests:** Discord titles with a page name, Gmail Workspace titles and grouped thousands, and the Slack markers.
 
 ---
 

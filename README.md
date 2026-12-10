@@ -7,7 +7,7 @@
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#v031"><img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-6ee7b7?style=flat-square"></a>
+  <a href="CHANGELOG.md#v032"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-6ee7b7?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -73,6 +73,10 @@ Messaging puts the official web apps for Telegram, Discord, WhatsApp, Google Cla
     </td>
   </tr>
 </table>
+
+## ✨ What's new in v0.3.2
+
+**Unread badges for more services.** The sidebar now shows unread counts for Discord, Gmail work and school accounts, and Slack, as it already did for WhatsApp. Counts over 99 show as **99+**. See the [changelog](CHANGELOG.md#v032) for details.
 
 ## ✨ What's new in v0.3.1
 
@@ -199,7 +203,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.1_x64-setup.exe`. Install that build to use the Windows startup switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.2_x64-setup.exe`. Install that build to use the Windows startup switch.
 
 <details>
 <summary><strong>Project map</strong></summary>
@@ -254,7 +258,7 @@ Google may block sign-in in embedded browsers, and some schools disable it. Gmai
 
 <br>
 
-Windows startup registration only works in the installed build. Build and install `Messaging_0.3.1_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
+Windows startup registration only works in the installed build. Build and install `Messaging_0.3.2_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
 
 </details>
 
