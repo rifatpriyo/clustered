@@ -1,13 +1,42 @@
 ﻿<div align="center">
-  <h1>Messaging v0.3.0</h1>
+  <h1>Messaging v0.3.1</h1>
   <p>Eight messaging, mail, and classroom services in one Windows desktop app.</p>
-  <p><a href="#whats-new-a-new-look-and-themes">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
+  <p><a href="#whats-new-in-v031">What's new</a> · <a href="#using-messaging">Using Messaging</a> · <a href="#build-on-windows">Build on Windows</a> · <a href="#release-history">Release history</a> · <a href="CHANGELOG.md">Changelog</a></p>
   <img src="docs/screenshots/messaging-v0.2.jpg" alt="Messaging v0.2 on Windows with eight service icons, Slack selected, and Slack's official workspace sign-in page" width="880">
 </div>
 
-## What's new: a new look and themes
+## What's new in v0.3.1
 
-> Unreleased. This lands on top of v0.3.0 and does not change the version number.
+v0.3.1 brings two things: attachments that download when you click them, and a redesigned shell with five themes.
+
+### 📎 Attachments download when you click them
+
+In v0.3.0, clicking a PDF or any other attachment in Discord did nothing. No window opened, no file was saved, and nothing appeared in the Downloads pane. Now the file saves to your Windows Downloads folder and shows up in the pane, with no stray window left behind. A file the site shows instead of downloading, such as an image, opens in a Messaging window.
+
+**What was wrong.** Two separate faults stacked on top of each other:
+
+1. **The click never reached WebView2.** `tauri-plugin-opener` adds a click script to every webview by default, the service views included. It cancelled every `target="_blank"` link and tried to pass it to the app over IPC, which service views are not allowed to use. Discord attachment links are `target="_blank"` links, so each click was silently dropped.
+2. **The attachment's window was refused.** Discord opens an attachment in a new window on its file host, `cdn.discordapp.com`. Messaging's popup rules refused windows to file hosts for Discord, WhatsApp and Telegram. So even once the click got through, nothing opened and no download started.
+
+Fixing those two exposed two more:
+
+3. **Downloads stuck on Saving.** When a window opens only to fetch a file, Chromium closes it and hands the download to the page that opened it. WebView2 then never reports that the download finished.
+4. **A second Downloads panel.** WebView2's own Downloads panel opened over the service whenever a download was handed back.
+
+**How we found it.** v0.3.1 adds a trace of every popup, navigation and download decision. Debug builds always print it, and release builds print it when `MESSAGING_DEBUG_LINKS=1` is set. With the trace on, real mouse clicks on attachments in a signed-in Discord showed each fault in turn, starting with a click that produced no event at all.
+
+**How each fault was fixed.**
+
+| Fault | Fix |
+| --- | --- |
+| Opener click script | Turned off with `open_js_links_on_click(false)`. The shell never used it, and Messaging routes links with its own rules in `links.rs`. |
+| Refused file windows | Each service has a named list of attachment hosts. A deliberate click to one of them, or to a `blob:` file created by the service's own page, opens a hidden service window. The window is shown only if it displays a document. Scripted popups stay blocked, and external links still open in your browser. |
+| Lost completion | The hidden window is kept until the file arrives at the path Messaging chose. WebView2 writes to a temporary file and renames it when the download completes, so the file's arrival marks the download done. The window then closes. |
+| Second Downloads panel | Closed as soon as it opens. Messaging has its own Downloads pane. |
+
+Checked in signed-in Discord: clicking a file name, clicking its Download icon, saving the same file twice, and saving an archive after Discord's own warning. A Gmail attachment and a WhatsApp document saved from the chat still work. WhatsApp documents that open a window first use the same new path, which has not yet been checked on its own.
+
+### 🖌️ A new look
 
 Everything Messaging draws itself has been redesigned: the rail, the notice strip, the empty and loading states, Settings and Downloads. Service pages are untouched and keep their own appearance.
 
@@ -121,7 +150,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.0_x64-setup.exe`. Install that build to use the Windows startup registration switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.1_x64-setup.exe`. Install that build to use the Windows startup registration switch.
 
 ## Release history
 
