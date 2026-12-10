@@ -13,6 +13,7 @@ use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 use crate::services::Service;
+use crate::trace::link_trace;
 
 const EVENT: &str = "downloads-changed";
 const HISTORY_FILE: &str = "downloads.json";
@@ -193,10 +194,20 @@ pub fn handler(
     app: AppHandle,
     service: Service,
 ) -> impl Fn(Webview, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
-    move |_webview, event| match event {
+    move |webview, event| match event {
         DownloadEvent::Requested { url, destination } => {
+            link_trace!(
+                "{} download requested url={} suggested={} view_url={}",
+                webview.label(),
+                stored_url(&url),
+                destination.display(),
+                crate::trace::shown_opt(webview.url().ok().as_ref())
+            );
             match requested(&app, service, &url, destination) {
-                Ok(()) => true,
+                Ok(()) => {
+                    link_trace!("{} download saving to {}", webview.label(), destination.display());
+                    true
+                }
                 Err(error) => {
                     eprintln!(
                         "Could not start a {} download. {error}",
@@ -207,6 +218,12 @@ pub fn handler(
             }
         }
         DownloadEvent::Finished { url, path, success } => {
+            link_trace!(
+                "{} download finished url={} path={} success={success}",
+                webview.label(),
+                stored_url(&url),
+                path.as_deref().map_or_else(|| "-".into(), |path| path.display().to_string())
+            );
             finished(&app, service, &url, path, success);
             true
         }
@@ -397,7 +414,7 @@ fn same_path(left: &Path, right: &Path) -> bool {
 }
 
 /// data: URLs can be megabytes long. Keep the media type only, and cap other URLs.
-fn stored_url(url: &Url) -> String {
+pub(crate) fn stored_url(url: &Url) -> String {
     let raw = url.as_str();
     if url.scheme() == "data" {
         let media = raw

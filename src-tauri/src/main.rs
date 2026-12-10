@@ -11,6 +11,7 @@ mod profile;
 mod services;
 mod settings;
 mod startup;
+mod trace;
 mod unread;
 mod webviews;
 

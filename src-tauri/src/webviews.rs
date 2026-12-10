@@ -11,6 +11,7 @@ use url::Url;
 
 use crate::activation::{Activation, ActivationResult, Overlay};
 use crate::services::{Service, ServiceSpec};
+use crate::trace::link_trace;
 
 static NEXT_POPUP: AtomicU64 = AtomicU64::new(1);
 
@@ -297,7 +298,7 @@ fn ensure_loaded(
     let builder = WebviewBuilder::new(service.label, WebviewUrl::External(url))
         .data_directory(data_directory.clone())
         .focused(false)
-        .devtools(false)
+        .devtools(cfg!(debug_assertions))
         .on_download(crate::downloads::handler(app.clone(), service_id))
         .on_new_window(service_popup_handler(
             app.clone(),
@@ -309,7 +310,8 @@ fn ensure_loaded(
         ));
 
     let builder = if service_id.uses_profile_popups() {
-        let builder = builder.on_navigation(work_navigation);
+        let builder =
+            builder.on_navigation(traced_navigation(service.label.to_owned(), work_navigation));
         if service_id != Service::Slack {
             builder
                 .on_document_title_changed(crate::unread::title_handler(service_id))
@@ -330,7 +332,10 @@ fn ensure_loaded(
     } else {
         // Classroom and its identity providers run in the same profile, using
         // ordinary HTTPS navigation and the default WebView2 user agent.
-        builder.on_navigation(classroom_navigation)
+        builder.on_navigation(traced_navigation(
+            service.label.to_owned(),
+            classroom_navigation,
+        ))
     };
 
     // Child builders start visible. Keep the new child outside the client area until it is hidden.
@@ -374,6 +379,22 @@ fn work_navigation(url: &Url) -> bool {
                 .is_some_and(|host| host == "localhost" || host.ends_with(".localhost")))
 }
 
+/// Wraps a navigation rule so each decision appears in the link trace.
+fn traced_navigation(
+    label: String,
+    allow: fn(&Url) -> bool,
+) -> impl Fn(&Url) -> bool + Send + 'static {
+    move |url| {
+        let allowed = allow(url);
+        link_trace!(
+            "{label} navigate {} -> {}",
+            crate::trace::shown(url.as_str()),
+            if allowed { "allow" } else { "block" }
+        );
+        allowed
+    }
+}
+
 fn service_popup_handler(
     app: AppHandle,
     service: Service,
@@ -384,20 +405,32 @@ fn service_popup_handler(
     move |url, features| {
         let source_view = app.get_webview(&source_label);
         #[cfg(windows)]
+        let request = requests.take(&url);
+        #[cfg(windows)]
+        let source = request
+            .as_ref()
+            .and_then(|data| data.source.clone())
+            .or_else(|| source_view.as_ref().and_then(|view| view.url().ok()));
+        #[cfg(windows)]
+        let user = request.as_ref().is_some_and(|data| data.user);
+        #[cfg(not(windows))]
+        let (source, user): (Option<Url>, bool) = (None, false);
+        let source_text = crate::trace::shown_opt(source.as_ref());
+        let decide = |decision: &str, branch: &str| {
+            link_trace!(
+                "{source_label} new-window url={} source={source_text} user={user} -> {decision} ({branch})",
+                crate::trace::shown(url.as_str())
+            );
+        };
+        #[cfg(windows)]
         let (intent, user_popup) = {
             use crate::links::{authentication_page, can_open_outside, BrowserLink, PendingPopup};
 
-            let request = requests.take(&url);
-            let fallback = || source_view.as_ref().and_then(|view| view.url().ok());
-            let source = request
-                .as_ref()
-                .and_then(|data| data.source.clone())
-                .or_else(fallback);
             let raw = request
                 .as_ref()
                 .map_or(url.as_str(), |data| data.raw.as_str());
-            let user = request.as_ref().is_some_and(|data| data.user);
             if let Some(link) = BrowserLink::from_activation(service, source.as_ref(), raw, user) {
+                decide("browser launch", "BrowserLink");
                 crate::links::windows::launch(&app, service, link);
                 return NewWindowResponse::Deny;
             }
@@ -407,6 +440,7 @@ fn service_popup_handler(
                     (user && can_open_outside(service, source))
                         || (service.uses_profile_popups() && authentication_page(service, source))
                 }) else {
+                    decide("Deny", "about:blank without trusted source");
                     return NewWindowResponse::Deny;
                 };
                 (
@@ -422,6 +456,7 @@ fn service_popup_handler(
                     .is_some_and(|source| can_open_outside(service, source))
                     && !crate::links::internal_destination(service, &url)
                 {
+                    decide("Deny", "not internal and not a browser link");
                     return NewWindowResponse::Deny;
                 }
                 (None, user)
@@ -437,15 +472,24 @@ fn service_popup_handler(
         if !service.uses_profile_popups() && !deferred {
             let within_service = user_popup && crate::links::service_document(service, &url);
             if classroom_navigation(&url) && (within_service || service == Service::Classroom) {
+                decide("Deny + navigate opener", "non-profile service, same-service page");
                 if let Some(view) = source_view {
                     let _ = view.navigate(url);
                 }
+            } else {
+                decide("Deny", "non-profile service");
             }
             return NewWindowResponse::Deny;
         }
         if !work_navigation(&url) {
+            decide("Deny", "work_navigation rejected");
             return NewWindowResponse::Deny;
         }
+        let branch = if deferred {
+            "hidden pending popup"
+        } else {
+            "profile popup"
+        };
         match open_service_popup(
             &app,
             service,
@@ -454,9 +498,16 @@ fn service_popup_handler(
             #[cfg(windows)]
             intent,
         ) {
-            Ok(Some(window)) => NewWindowResponse::Create { window },
-            Ok(None) => NewWindowResponse::Deny,
+            Ok(Some(window)) => {
+                decide(&format!("Create {}", window.label()), branch);
+                NewWindowResponse::Create { window }
+            }
+            Ok(None) => {
+                decide("Deny", "shell hidden or minimized");
+                NewWindowResponse::Deny
+            }
             Err(_) => {
+                decide("Deny", "popup build failed");
                 eprintln!("Could not open the {} web popup.", service.spec().name);
                 NewWindowResponse::Deny
             }
@@ -510,8 +561,19 @@ fn open_service_popup(
     let window = builder
         .window_features(features)
         .data_directory(profile.to_path_buf())
-        .devtools(false)
-        .on_navigation(work_navigation)
+        .devtools(cfg!(debug_assertions))
+        .on_navigation(traced_navigation(label.clone(), work_navigation))
+        .on_page_load(|view, load| {
+            link_trace!(
+                "{} page {} {}",
+                view.label(),
+                match load.event() {
+                    PageLoadEvent::Started => "started",
+                    PageLoadEvent::Finished => "finished",
+                },
+                crate::trace::shown(load.url().as_str())
+            );
+        })
         .on_download(crate::downloads::handler(app.clone(), service))
         .on_new_window(service_popup_handler(
             app.clone(),

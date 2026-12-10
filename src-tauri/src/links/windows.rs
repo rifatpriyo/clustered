@@ -20,6 +20,7 @@ use windows_sys::Win32::UI::{
 
 use super::{can_open_outside, internal_destination, provider_relay, BrowserLink, PendingPopup};
 use crate::services::Service;
+use crate::trace::{link_trace, shown, shown_opt};
 
 const BLANK: &str = "about:blank";
 const POPUP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -64,6 +65,7 @@ pub fn attach(
 ) {
     let app = view.app_handle().clone();
     let label = view.label().to_owned();
+    let trace_label = label.clone();
     let pending = Arc::new(Mutex::new(pending));
     if pending.lock().expect("popup intent").is_some() {
         let pending = pending.clone();
@@ -73,6 +75,7 @@ pub fn attach(
         tauri::async_runtime::spawn_blocking(move || {
             std::thread::sleep(POPUP_TIMEOUT);
             if pending.lock().expect("popup intent").take().is_some() {
+                link_trace!("{label} pending popup timed out -> close");
                 update_popup(&app, &label, false);
             }
         });
@@ -116,6 +119,12 @@ pub fn attach(
                             .zip(frame_url.as_ref())
                             .is_some_and(|(page, frame)| page.origin() == frame.origin())
                     });
+                link_trace!(
+                    "{trace_label} NewWindowRequested raw={} source={} gesture={} same_frame_origin={same_frame_origin}",
+                    shown(&raw),
+                    shown_opt(source.as_ref()),
+                    user.as_bool()
+                );
                 requests.push(PopupRequest {
                     url,
                     raw,
@@ -137,6 +146,7 @@ pub fn attach(
                 args.Uri(&mut raw)?;
                 let raw = take_pwstr(raw);
                 if raw == BLANK {
+                    link_trace!("{label} NavigationStarting about:blank -> ignored");
                     return Ok(());
                 }
                 let mut user = false.into();
@@ -148,7 +158,16 @@ pub fn attach(
 
                 let intent = pending.lock().expect("popup intent").take();
                 if let Some(intent) = intent {
+                    let pending_trace = |decision: &str| {
+                        link_trace!(
+                            "{label} pending-intent first destination raw={} source={} user={} -> {decision}",
+                            shown(&raw),
+                            shown(intent.source.as_str()),
+                            intent.initiated_by_user
+                        );
+                    };
                     if let Some(link) = intent.first_destination(service, &raw) {
+                        pending_trace("browser launch, close popup");
                         args.SetCancel(true)?;
                         launch(&app, service, link);
                         update_popup(&app, &label, false);
@@ -157,8 +176,10 @@ pub fn attach(
                             || (super::authentication_page(service, &intent.source)
                                 && super::web_url(&raw).is_some_and(|url| url.scheme() == "https"))
                     }) {
+                        pending_trace("show popup");
                         update_popup(&app, &label, true);
                     } else {
+                        pending_trace("cancel, close popup");
                         args.SetCancel(true)?;
                         update_popup(&app, &label, false);
                     }
@@ -187,6 +208,10 @@ pub fn attach(
                 if let Some(link) =
                     BrowserLink::from_activation(service, source.as_ref(), &raw, deliberate)
                 {
+                    link_trace!(
+                        "{label} NavigationStarting {} -> browser launch",
+                        shown(&raw)
+                    );
                     args.SetCancel(true)?;
                     relay = None;
                     launch(&app, service, link);
