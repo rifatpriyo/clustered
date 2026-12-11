@@ -6,6 +6,7 @@
   import { Label } from '$lib/components/ui/label';
   import { Switch } from '$lib/components/ui/switch';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
+  import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
@@ -281,8 +282,16 @@
           <h2 id="about-heading">About</h2>
         </header>
         <div class="group about">
-          <p class="app-name">{APP_NAME}{version ? ` ${version}` : ''}</p>
+          <div class="wordmark">
+            <OrioleMark size={32} class="about-mark" />
+            <div>
+              <p class="app-name">{APP_NAME}</p>
+              {#if version}<p class="version">Version {version}</p>{/if}
+            </div>
+          </div>
           <p>{TAGLINE}</p>
+          <p>Formerly Messaging.</p>
+          <p>Includes code from Cloister by Muntahi Safwan, under the MIT License.</p>
         </div>
       </section>
     </div>
@@ -305,9 +314,10 @@
   }
   h1 {
     margin: 0 0 28px;
+    font-family: var(--font-display);
     font-size: 30px;
-    font-weight: 620;
-    letter-spacing: -0.03em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     line-height: 1.2;
   }
   h1:focus { outline: none; }
@@ -394,8 +404,25 @@
 
   .previews { margin-top: 12px; }
 
-  .about { padding: 14px 16px; }
-  .about .app-name { margin: 0 0 2px; color: var(--foreground); font-size: 14px; font-weight: 600; }
+  .about { padding: 16px; }
+  .wordmark {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .wordmark :global(.about-mark) { color: var(--primary); }
+  .about .app-name {
+    margin: 0;
+    color: var(--foreground);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .about .version { margin: 0; font-variant-numeric: tabular-nums; }
+  .about p + p { margin-top: 4px; }
 
   /* Narrow windows: stack each service's switches under its name. */
   @container (max-width: 560px) {

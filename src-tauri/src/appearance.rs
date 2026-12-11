@@ -11,17 +11,20 @@ const FILE: &str = "appearance.json";
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
+    /// The app icon's colours: warm charcoal and soft ivory.
     #[default]
+    Oriole,
     Graphite,
     Lamplight,
     Midnight,
     Paper,
-    /// Match Windows: Graphite in dark mode, Paper in light mode.
+    /// Match Windows: Oriole in dark mode, Paper in light mode.
     System,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Theme {
+    Oriole,
     Graphite,
     Lamplight,
     Midnight,
@@ -40,6 +43,12 @@ pub struct Palette {
 impl Theme {
     pub fn palette(self) -> Palette {
         match self {
+            Self::Oriole => Palette {
+                rail: [0x16, 0x14, 0x11],
+                foreground: [0xed, 0xe7, 0xde],
+                background: [0x1c, 0x19, 0x16],
+                dark: true,
+            },
             Self::Graphite => Palette {
                 rail: [0x17, 0x1b, 0x1a],
                 foreground: [0xf0, 0xf3, 0xf0],
@@ -71,11 +80,12 @@ impl Theme {
 impl ThemeChoice {
     pub fn resolve(self, windows_dark: bool) -> Theme {
         match self {
+            Self::Oriole => Theme::Oriole,
             Self::Graphite => Theme::Graphite,
             Self::Lamplight => Theme::Lamplight,
             Self::Midnight => Theme::Midnight,
             Self::Paper => Theme::Paper,
-            Self::System if windows_dark => Theme::Graphite,
+            Self::System if windows_dark => Theme::Oriole,
             Self::System => Theme::Paper,
         }
     }
@@ -90,7 +100,7 @@ pub struct AppearanceSettings {
 #[derive(Default)]
 pub struct Appearance(Mutex<ThemeChoice>);
 
-/// Reads the saved choice. A missing or invalid file means Graphite.
+/// Reads the saved choice. A missing or invalid file means Oriole.
 pub fn load(app: &AppHandle) -> ThemeChoice {
     let choice = crate::settings::path(app, FILE)
         .map(|path| crate::settings::read::<AppearanceSettings>(&path).theme)
@@ -166,15 +176,18 @@ mod tests {
     }
 
     #[test]
-    fn parses_every_choice_and_falls_back_to_graphite() {
+    fn parses_every_choice_and_falls_back_to_oriole() {
+        assert_eq!(parse(r#"{"theme":"oriole"}"#), ThemeChoice::Oriole);
+        // People who chose Graphite while it was the default keep it.
+        assert_eq!(parse(r#"{"theme":"graphite"}"#), ThemeChoice::Graphite);
         assert_eq!(parse(r#"{"theme":"lamplight"}"#), ThemeChoice::Lamplight);
         assert_eq!(parse(r#"{"theme":"midnight"}"#), ThemeChoice::Midnight);
         assert_eq!(parse(r#"{"theme":"paper"}"#), ThemeChoice::Paper);
         assert_eq!(parse(r#"{"theme":"system"}"#), ThemeChoice::System);
-        assert_eq!(parse(r#"{}"#), ThemeChoice::Graphite);
-        assert_eq!(parse(r#"{"theme":"quiet-room"}"#), ThemeChoice::Graphite);
-        assert_eq!(parse(r#"{"theme":7}"#), ThemeChoice::Graphite);
-        assert_eq!(parse("not json"), ThemeChoice::Graphite);
+        assert_eq!(parse(r#"{}"#), ThemeChoice::Oriole);
+        assert_eq!(parse(r#"{"theme":"quiet-room"}"#), ThemeChoice::Oriole);
+        assert_eq!(parse(r#"{"theme":7}"#), ThemeChoice::Oriole);
+        assert_eq!(parse("not json"), ThemeChoice::Oriole);
     }
 
     #[test]
@@ -183,9 +196,10 @@ mod tests {
         let path = directory.path().join(FILE);
         assert_eq!(
             crate::settings::read::<AppearanceSettings>(&path).theme,
-            ThemeChoice::Graphite
+            ThemeChoice::Oriole
         );
         for theme in [
+            ThemeChoice::Oriole,
             ThemeChoice::System,
             ThemeChoice::Paper,
             ThemeChoice::Lamplight,
@@ -204,7 +218,9 @@ mod tests {
 
     #[test]
     fn match_windows_follows_light_and_dark_mode() {
-        assert_eq!(ThemeChoice::System.resolve(true), Theme::Graphite);
+        assert_eq!(ThemeChoice::System.resolve(true), Theme::Oriole);
+        assert_eq!(ThemeChoice::Oriole.resolve(false), Theme::Oriole);
+        assert!(Theme::Oriole.palette().dark);
         assert_eq!(ThemeChoice::System.resolve(false), Theme::Paper);
         assert_eq!(ThemeChoice::Midnight.resolve(false), Theme::Midnight);
         assert!(!Theme::Paper.palette().dark);

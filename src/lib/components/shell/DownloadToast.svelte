@@ -47,15 +47,15 @@
   {#key item.id}
     <div class="content">
       {#if item.state === 'failed'}
-        <CircleAlertIcon class="icon failed" size={18} aria-hidden="true" />
+        <CircleAlertIcon class="icon failed" size={18} strokeWidth={1.75} aria-hidden="true" />
         <p>Download failed: <strong title={item.fileName}>{item.fileName}</strong></p>
       {:else}
-        <CircleCheckIcon class="icon" size={18} aria-hidden="true" />
+        <CircleCheckIcon class="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
         <p>Downloaded <strong title={item.fileName}>{item.fileName}</strong></p>
       {/if}
       <div class="actions">
-        <Button size="sm" onclick={() => act(item)}>{actionLabel}</Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onclick={dismiss}>
+        <Button size="sm" class="rounded-full" onclick={() => act(item)}>{actionLabel}</Button>
+        <Button variant="ghost" size="icon-sm" class="rounded-full" aria-label="Dismiss" onclick={dismiss}>
           <XIcon aria-hidden="true" />
         </Button>
       </div>

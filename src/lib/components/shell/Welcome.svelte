@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { APP_NAME } from '$lib/brand';
+  import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import { Spinner } from '$lib/components/ui/spinner';
   import { serviceIcon, type Service } from '$lib/shell';
 
@@ -13,8 +15,9 @@
   </div>
 {:else}
   <section class="welcome" aria-labelledby="welcome-heading">
-    <h1 id="welcome-heading">Pick a service to get started</h1>
-    <p>Each service keeps its own sign-in. Switch freely from the rail on the left.</p>
+    <OrioleMark size={40} class="mark" />
+    <h1 id="welcome-heading">Welcome to {APP_NAME}</h1>
+    <p>Pick a service to get started. Each one keeps its own sign-in.</p>
     <ul class="grid">
       {#each services as service (service.id)}
         <li>
@@ -40,10 +43,15 @@
     padding: 32px 20px;
     text-align: center;
   }
+  .welcome :global(.mark) {
+    margin: 0 auto 14px;
+    color: var(--primary);
+  }
   h1 {
     margin: 0;
-    font-size: 22px;
-    font-weight: 620;
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
   p {

@@ -207,9 +207,10 @@
   }
   h1 {
     margin: 0;
+    font-family: var(--font-display);
     font-size: 30px;
-    font-weight: 620;
-    letter-spacing: -0.03em;
+    font-weight: 600;
+    letter-spacing: -0.02em;
     line-height: 1.2;
   }
   h1:focus { outline: none; }

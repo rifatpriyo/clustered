@@ -22,7 +22,7 @@
           {#if option.id === 'system'}
             <span class="split">
               <ThemePreview theme="paper" />
-              <ThemePreview theme="graphite" />
+              <ThemePreview theme="oriole" />
             </span>
           {:else}
             <ThemePreview theme={option.id} />
@@ -43,16 +43,15 @@
 {/if}
 
 <style>
-  /* 5 across when wide, 3 or 2 when medium, 1 in a 520 px window. */
+  /* Six cards: 3 across in two even rows when wide, 2 when medium, 1 in a 520 px window. */
   .picker-container { container-type: inline-size; }
   :global(.picker) {
     display: grid;
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  @container (min-width: 440px) { :global(.picker) { grid-template-columns: repeat(2, 1fr); } }
-  @container (min-width: 500px) { :global(.picker) { grid-template-columns: repeat(3, 1fr); } }
-  @container (min-width: 640px) { :global(.picker) { grid-template-columns: repeat(5, 1fr); gap: 10px; } }
+  @container (min-width: 400px) { :global(.picker) { grid-template-columns: repeat(2, 1fr); } }
+  @container (min-width: 560px) { :global(.picker) { grid-template-columns: repeat(3, 1fr); } }
   :global(.picker .option) {
     display: flex;
     flex-direction: column;

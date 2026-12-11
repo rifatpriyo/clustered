@@ -8,7 +8,7 @@ const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8').replace
 const rust = readFileSync(new URL('../../src-tauri/src/appearance.rs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 function tokens(theme: string): Record<string, string> {
-  const selector = theme === 'graphite' ? ":root,\n[data-theme='graphite'] {" : `[data-theme='${theme}'] {`;
+  const selector = theme === 'oriole' ? ":root,\n[data-theme='oriole'] {" : `[data-theme='${theme}'] {`;
   const start = css.indexOf(selector);
   expect(start, `block for ${theme}`).toBeGreaterThanOrEqual(0);
   const body = css.slice(start, css.indexOf('}', start));

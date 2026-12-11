@@ -3,7 +3,7 @@
 @import "shadcn-svelte/tailwind.css";
 
 /* Every theme is dark except Paper. */
-@custom-variant dark (&:where([data-theme=graphite], [data-theme=graphite] *, [data-theme=lamplight], [data-theme=lamplight] *, [data-theme=midnight], [data-theme=midnight] *));
+@custom-variant dark (&:where([data-theme=oriole], [data-theme=oriole] *, [data-theme=graphite], [data-theme=graphite] *, [data-theme=lamplight], [data-theme=lamplight] *, [data-theme=midnight], [data-theme=midnight] *));
 
 /* ---------------------------------------------------------------------------
    Non-colour tokens. Layout, motion and stacking live here and nowhere else.
@@ -13,20 +13,50 @@
 	--tile-size: 44px;
 	--rail-icon: 26px;
 	--rail-glyph: 21px;
-	--radius: 10px;
+	--radius: 12px;
 	--pane-width: 720px;
 	--duration-fast: 120ms;
 	--duration: 160ms;
 	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+	--ring-stroke: 2.25px;
+	--rail-mark-band: 48px;
 	--z-badge: 1;
 	--z-marker: 2;
 }
 
 /* ---------------------------------------------------------------------------
-   Themes. Graphite is also the default before a theme is applied.
+   Themes. Oriole is also the default before a theme is applied.
    Components use these tokens only, never raw colours.
    --------------------------------------------------------------------------- */
+
+/* Oriole: the app icon's colours. Warm charcoal, soft ivory, ivory as the only accent. */
 :root,
+[data-theme='oriole'] {
+	color-scheme: dark;
+	--background: #1c1916;
+	--foreground: #ede7de;
+	--rail: #161411;
+	--card: #231f1b;
+	--card-foreground: #ede7de;
+	--popover: #231f1b;
+	--popover-foreground: #ede7de;
+	--accent: #2b2622;
+	--accent-foreground: #ede7de;
+	--secondary: #2b2622;
+	--secondary-foreground: #ede7de;
+	--selected: #342e28;
+	--selected-border: #4d443a;
+	--muted: #3a332c;
+	--muted-foreground: #aba295;
+	--primary: #e4dcd0;
+	--primary-foreground: #1c1916;
+	--ring: #e4dcd0;
+	--input: #8e8478;
+	--border: #2b2622;
+	--destructive: #f2a693;
+}
+
 [data-theme='graphite'] {
 	color-scheme: dark;
 	--background: #181d1a;
@@ -185,6 +215,16 @@
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
 	}
+}
+
+/* Menus float over the shell only. A soft, neutral shadow: no colour, no glow. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'] {
+	--tw-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+[data-theme='paper'] [data-slot='dropdown-menu-content'],
+[data-theme='paper'] [data-slot='dropdown-menu-sub-content'] {
+	--tw-shadow: 0 8px 24px rgb(41 35 30 / 0.12);
 }
 
 /* High contrast: keep switches, selection and focus visible with system colours. */
