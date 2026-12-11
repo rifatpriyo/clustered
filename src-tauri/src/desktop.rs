@@ -65,7 +65,13 @@ pub fn setup(app: &App) -> bool {
 
 fn create_tray(app: &App) -> tauri::Result<()> {
     let name = crate::brand::name(app);
-    let show = MenuItem::with_id(app, "show-window", format!("Open {name}"), true, None::<&str>)?;
+    let show = MenuItem::with_id(
+        app,
+        "show-window",
+        format!("Open {name}"),
+        true,
+        None::<&str>,
+    )?;
     let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit_item])?;
     let icon =

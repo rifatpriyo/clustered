@@ -331,10 +331,7 @@ pub fn launch(app: &AppHandle, service: Service, link: BrowserLink) {
                 "Could not open a link from {} (Windows code {code}).",
                 service.spec().name
             );
-            let title: Vec<_> = crate::brand::name(app)
-                .encode_utf16()
-                .chain([0])
-                .collect();
+            let title: Vec<_> = crate::brand::name(app).encode_utf16().chain([0]).collect();
             unsafe {
                 MessageBoxW(
                     hwnd,

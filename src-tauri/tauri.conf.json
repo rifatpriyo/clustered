@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Oriole",
   "version": "0.4.0",
-  "identifier": "app.desktop-messaging",
+  "identifier": "app.oriole",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "shell",
+        "create": false,
         "title": "Oriole",
         "width": 1100,
         "height": 760,
@@ -35,6 +36,11 @@
     "publisher": "Oriole",
     "copyright": "Copyright (c) 2026 Rifat Sadeq Priyo. Includes code from Cloister, copyright (c) 2026 Muntahi Safwan.",
     "shortDescription": "Eight messaging, mail and classroom services in one calm Windows app.",
-    "homepage": "https://github.com/rifatpriyo/clustered"
+    "homepage": "https://github.com/rifatpriyo/clustered",
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/installer-hooks.nsh"
+      }
+    }
   }
 }

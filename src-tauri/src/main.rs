@@ -8,6 +8,7 @@ mod desktop;
 mod downloads;
 mod focus;
 mod links;
+mod migrate;
 mod notifications;
 mod profile;
 mod services;
@@ -44,6 +45,20 @@ fn main() {
         .manage(downloads::Downloads::default())
         .manage(appearance::Appearance::default())
         .setup(move |app| {
+            // Messaging's folders move before anything creates Oriole's, so
+            // the shell window is built here rather than from the config.
+            if !migrate::run(app) {
+                std::process::exit(0);
+            }
+            let shell = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "shell")
+                .cloned()
+                .ok_or("The shell window is missing from tauri.conf.json.")?;
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &shell)?.build()?;
             // Colour the caption before the window is first shown.
             let theme = appearance::load(app.handle());
             appearance::apply(app.handle(), theme);
