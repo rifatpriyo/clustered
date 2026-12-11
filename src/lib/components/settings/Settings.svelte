@@ -3,8 +3,10 @@
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
   import { APP_NAME, TAGLINE } from '$lib/brand';
+  import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
   import { Switch } from '$lib/components/ui/switch';
+  import { SaveQueue } from '$lib/saveQueue';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import ThemePicker from './ThemePicker.svelte';
@@ -17,18 +19,17 @@
   let heading: HTMLHeadingElement | undefined = $state();
   let alerts = $state<AlertSettings>({});
   let loadingAlerts = $state(true);
-  let savingAlerts = $state(false);
   let alertError = $state('');
   let previews = $state<boolean>();
-  let savingPreviews = $state(false);
   let previewError = $state('');
   let tray = $state<TraySettings>();
-  let savingTray = $state(false);
   let trayError = $state('');
-  let savingPreload = $state(false);
   let preloadError = $state('');
+  // Settings stays mounted, so each group loads once; a failed load offers Try again.
+  let alertLoadFailed = $state(false);
+  let previewLoadFailed = $state(false);
+  let trayLoadFailed = $state(false);
   let startup = $state<StartupRegistration>();
-  let startupBusy = $state(false);
   let version = $state('');
 
   let configurable = $derived(
@@ -37,124 +38,172 @@
   let unconfigurable = $derived(services.filter((service) => !service.supportsPreferences).map((service) => service.name));
 
   onMount(() => {
-    void invoke<AlertSettings>('desktop_alerts').then((settings) => {
-      alerts = settings;
-    }).catch(() => {
-      alertError = 'Could not load desktop alert settings.';
-    }).finally(() => {
-      loadingAlerts = false;
-    });
-    void invoke<boolean>('alert_previews').then((value) => {
-      previews = value;
-    }).catch(() => {
-      previewError = 'Could not load the message preview setting.';
-    });
-    void invoke<TraySettings>('tray_settings').then((settings) => {
-      tray = settings;
-    }).catch(() => {
-      trayError = 'Could not load the window setting.';
-    });
+    loadAlerts();
+    loadPreviews();
+    loadTray();
     void getVersion().then((value) => (version = value)).catch(() => {});
   });
 
+  function loadAlerts() {
+    alertLoadFailed = false;
+    loadingAlerts = true;
+    void invoke<AlertSettings>('desktop_alerts').then((settings) => {
+      alerts = settings;
+      loadingAlerts = false;
+    }).catch(() => {
+      alertLoadFailed = true;
+    });
+  }
+
+  function loadPreviews() {
+    previewLoadFailed = false;
+    void invoke<boolean>('alert_previews').then((value) => {
+      previews = value;
+    }).catch(() => {
+      previewLoadFailed = true;
+    });
+  }
+
+  function loadTray() {
+    trayLoadFailed = false;
+    void invoke<TraySettings>('tray_settings').then((settings) => {
+      tray = settings;
+    }).catch(() => {
+      trayLoadFailed = true;
+    });
+  }
+
+  function openStartupSettings() {
+    void invoke('open_startup_settings').catch(console.error);
+  }
+
   $effect(() => {
-    if (open) untrack(() => void syncStartupRegistration());
+    if (!open) return;
+    untrack(() => {
+      if (!startupQueue.busy) startupChangeFailed = false;
+      void readStartupRegistration();
+    });
   });
 
   $effect(() => {
     heading?.focus({ preventScroll: true });
   });
 
-  // Switches update at once and roll back if saving fails. A busy switch ignores clicks.
-  async function setDesktopAlert(serviceId: ConfigurableServiceId, enabled: boolean) {
-    if (savingAlerts || loadingAlerts) return;
-    const previous = !!alerts[serviceId];
-    alerts[serviceId] = enabled;
-    savingAlerts = true;
-    alertError = '';
-    try {
-      await invoke('set_desktop_alert', { serviceId, enabled });
-    } catch {
-      alerts[serviceId] = previous;
+  // Switches change on the click, and every click counts. Each settings file
+  // has one queue that saves in order; a failed save rolls back only its own
+  // switch. See saveQueue.ts.
+  const alertQueue = new SaveQueue<ConfigurableServiceId, boolean>({
+    save: (serviceId, enabled) => invoke('set_desktop_alert', { serviceId, enabled }),
+    rollback: (serviceId, saved) => {
+      alerts[serviceId] = saved;
       alertError = 'Could not save your desktop alert setting.';
-    } finally {
-      savingAlerts = false;
-    }
-  }
+    },
+  });
 
-  async function setPreviews(enabled: boolean) {
-    if (previews === undefined || savingPreviews) return;
-    const previous = previews;
-    previews = enabled;
-    savingPreviews = true;
-    previewError = '';
-    try {
-      await invoke('set_alert_previews', { enabled });
-    } catch {
-      previews = previous;
+  const previewQueue = new SaveQueue<'previews', boolean>({
+    save: (_, enabled) => invoke('set_alert_previews', { enabled }),
+    rollback: (_, saved) => {
+      previews = saved;
       previewError = 'Could not save the message preview setting.';
-    } finally {
-      savingPreviews = false;
-    }
+    },
+  });
+
+  type WindowKey = 'closeToTray' | `preload:${ConfigurableServiceId}`;
+  const windowQueue = new SaveQueue<WindowKey, boolean>({
+    save: (key, enabled) => key === 'closeToTray'
+      ? invoke('set_close_to_tray', { enabled })
+      : invoke('set_preload_chat', { serviceId: key.slice('preload:'.length), enabled }),
+    rollback: (key, saved) => {
+      if (!tray) return;
+      if (key === 'closeToTray') {
+        tray.closeToTray = saved;
+        trayError = 'Could not save the window setting.';
+      } else {
+        showPreload(key.slice('preload:'.length) as ConfigurableServiceId, saved);
+        preloadError = 'Could not save the load at sign-in setting.';
+      }
+    },
+  });
+
+  // Rust answers a failed change with the registration as it really is, so
+  // the switch reads it again once the last save is done.
+  let startupChangeFailed = $state(false);
+  const startupQueue = new SaveQueue<'startup', boolean>({
+    save: async (_, enabled) => {
+      const result = await invoke<StartupRegistration>('set_startup_registration', { enabled });
+      if (result.error || result.enabled !== enabled) throw new Error(result.error ?? 'not changed');
+    },
+    rollback: () => {
+      startupChangeFailed = true;
+    },
+    settled: () => void readStartupRegistration(),
+  });
+
+  function setDesktopAlert(serviceId: ConfigurableServiceId, enabled: boolean) {
+    if (loadingAlerts) return;
+    const shown = !!alerts[serviceId];
+    alerts[serviceId] = enabled;
+    alertError = '';
+    void alertQueue.set(serviceId, enabled, shown);
   }
 
-  async function setCloseToTray(enabled: boolean) {
-    if (!tray || savingTray) return;
-    const previous = tray.closeToTray;
+  function setPreviews(enabled: boolean) {
+    if (previews === undefined) return;
+    const shown = previews;
+    previews = enabled;
+    previewError = '';
+    void previewQueue.set('previews', enabled, shown);
+  }
+
+  function setCloseToTray(enabled: boolean) {
+    if (!tray) return;
+    const shown = tray.closeToTray;
     tray.closeToTray = enabled;
-    savingTray = true;
     trayError = '';
-    try {
-      await invoke('set_close_to_tray', { enabled });
-    } catch {
-      tray.closeToTray = previous;
-      trayError = 'Could not save the window setting.';
-    } finally {
-      savingTray = false;
-    }
+    void windowQueue.set('closeToTray', enabled, shown);
   }
 
-  async function syncStartupRegistration(enabled?: boolean) {
-    if (startupBusy) return;
-    startupBusy = true;
-    if (enabled !== undefined && startup) startup = { ...startup, enabled };
-    try {
-      startup = enabled !== undefined
-        ? await invoke<StartupRegistration>('set_startup_registration', { enabled })
-        : await invoke<StartupRegistration>('startup_registration');
-    } catch {
-      const actual = enabled !== undefined
-        ? await invoke<StartupRegistration>('startup_registration').catch(() => null)
-        : null;
-      startup = {
-        enabled: actual?.enabled ?? null,
-        error: enabled !== undefined
-          ? 'Could not change startup registration. Check Windows Settings > Apps > Startup, then retry.'
-          : 'Could not read startup registration. Reopen Settings to retry.',
-      };
-    } finally {
-      startupBusy = false;
-    }
+  function showPreload(serviceId: ConfigurableServiceId, enabled: boolean) {
+    if (!tray) return;
+    const others = tray.preloadChats.filter((id) => id !== serviceId);
+    tray.preloadChats = enabled ? [...others, serviceId] : others;
   }
 
-  async function setPreloadChat(serviceId: ConfigurableServiceId, enabled: boolean) {
-    if (!tray || savingPreload) return;
-    const previous = tray.preloadChats;
-    tray.preloadChats = enabled
-      ? [...previous.filter((id) => id !== serviceId), serviceId]
-      : previous.filter((id) => id !== serviceId);
-    savingPreload = true;
+  function setPreloadChat(serviceId: ConfigurableServiceId, enabled: boolean) {
+    if (!tray) return;
+    const shown = tray.preloadChats.includes(serviceId);
+    showPreload(serviceId, enabled);
     preloadError = '';
+    void windowQueue.set(`preload:${serviceId}`, enabled, shown);
+  }
+
+  function setStartupRegistration(enabled: boolean) {
+    if (!startup || startup.enabled == null) return;
+    const shown = startup.enabled;
+    startup = { ...startup, enabled, error: null };
+    startupChangeFailed = false;
+    void startupQueue.set('startup', enabled, shown);
+  }
+
+  async function readStartupRegistration() {
+    if (startupQueue.busy) return;
+    let next: StartupRegistration;
     try {
-      await invoke('set_preload_chat', { serviceId, enabled });
+      next = await invoke<StartupRegistration>('startup_registration');
     } catch {
-      tray.preloadChats = previous;
-      preloadError = 'Could not save the load at sign-in setting.';
-    } finally {
-      savingPreload = false;
+      next = { enabled: null, error: 'Could not read startup registration. Reopen Settings to retry.' };
     }
+    // A click while reading is newer than this answer.
+    if (!startupQueue.busy) startup = next;
   }
 </script>
+
+{#snippet retry(message: string, load: () => void)}
+  <div class="message-row">
+    <p class="message error" role="alert">{message}</p>
+    <Button variant="ghost" size="sm" onclick={load}>Try again</Button>
+  </div>
+{/snippet}
 
 {#if open}
   <div class="pane">
@@ -166,7 +215,7 @@
           <h2 id="appearance-heading">Appearance</h2>
           <p>Colours for the rail, panes and window caption. Service pages keep their own look.</p>
         </header>
-        <div class="group glass">
+        <div class="group appearance">
           <ThemePicker labelledby="appearance-heading" />
         </div>
       </section>
@@ -189,9 +238,8 @@
               </p>
             </div>
             <Switch id="close-to-tray" aria-describedby="close-to-tray-help"
-              bind:checked={() => !!(tray?.trayAvailable && tray.closeToTray), (value) => void setCloseToTray(value)}
-              disabled={!tray?.trayAvailable}
-              aria-disabled={savingTray || undefined} />
+              bind:checked={() => !!(tray?.trayAvailable && tray.closeToTray), (value) => setCloseToTray(value)}
+              disabled={!tray?.trayAvailable} />
           </div>
           <div class="row">
             <div class="text">
@@ -199,15 +247,22 @@
               <p id="start-in-tray-help">Opens quietly at sign-in and loads the services you choose below.</p>
             </div>
             <Switch id="start-in-tray" aria-describedby="start-in-tray-help"
-              bind:checked={() => startup?.enabled === true, (value) => void syncStartupRegistration(value)}
-              disabled={startup?.enabled == null}
-              aria-disabled={startupBusy || undefined} />
+              bind:checked={() => startup?.enabled === true, (value) => setStartupRegistration(value)}
+              disabled={startup?.enabled == null} />
           </div>
         </div>
+        {#if trayLoadFailed}
+          {@render retry('Could not load the window setting.', loadTray)}
+        {/if}
         {#if trayError}
           <p class="message error" role="alert">{trayError}</p>
         {/if}
-        {#if startup?.error}
+        {#if startupChangeFailed}
+          <div class="message-row">
+            <p class="message error" role="alert">Could not change startup registration.</p>
+            <Button variant="ghost" size="sm" onclick={openStartupSettings}>Open Startup apps</Button>
+          </div>
+        {:else if startup?.error}
           <p class="message error" role="alert">{startup.error}</p>
         {/if}
       </section>
@@ -233,22 +288,23 @@
               <span class="service-option">
                 <span class="option-label" aria-hidden="true">Load at sign-in</span>
                 <Switch aria-label={`${service.name}, Load at sign-in`}
-                  bind:checked={() => tray?.preloadChats.includes(id) ?? false, (value) => void setPreloadChat(id, value)}
-                  disabled={!tray}
-                  aria-disabled={savingPreload || undefined} />
+                  bind:checked={() => tray?.preloadChats.includes(id) ?? false, (value) => setPreloadChat(id, value)}
+                  disabled={!tray} />
               </span>
               <span class="service-option">
                 <span class="option-label" aria-hidden="true">Desktop alerts</span>
                 <Switch aria-label={`${service.name}, Desktop alerts`}
-                  bind:checked={() => !!alerts[id], (value) => void setDesktopAlert(id, value)}
-                  disabled={loadingAlerts}
-                  aria-disabled={savingAlerts || undefined} />
+                  bind:checked={() => !!alerts[id], (value) => setDesktopAlert(id, value)}
+                  disabled={loadingAlerts} />
               </span>
             </div>
           {/each}
         </div>
         {#if preloadError}
           <p class="message error" role="alert">{preloadError}</p>
+        {/if}
+        {#if alertLoadFailed}
+          {@render retry('Could not load desktop alert settings.', loadAlerts)}
         {/if}
         {#if alertError}
           <p class="message error" role="alert">{alertError}</p>
@@ -264,11 +320,13 @@
               </p>
             </div>
             <Switch id="alert-previews" aria-describedby="alert-previews-help"
-              bind:checked={() => previews === true, (value) => void setPreviews(value)}
-              disabled={previews === undefined}
-              aria-disabled={savingPreviews || undefined} />
+              bind:checked={() => previews === true, (value) => setPreviews(value)}
+              disabled={previews === undefined} />
           </div>
         </div>
+        {#if previewLoadFailed}
+          {@render retry('Could not load the message preview setting.', loadPreviews)}
+        {/if}
         {#if previewError}
           <p class="message error" role="alert">{previewError}</p>
         {/if}
@@ -303,6 +361,8 @@
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
+    /* Space for the scrollbar is kept, so content never jumps sideways when it appears. */
+    scrollbar-gutter: stable;
     background: var(--background);
     container-type: inline-size;
   }
@@ -314,26 +374,40 @@
   h1 {
     margin: 0 0 28px;
     font-family: var(--font-display);
-    font-size: 30px;
+    font-size: var(--text-title);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
+    text-wrap: balance;
   }
   h1:focus { outline: none; }
   section + section { margin-top: 32px; }
   header { margin-bottom: 10px; }
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--text-heading);
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   header p, .text p, .message, .about p {
     margin: 2px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-secondary);
+  }
+  header p, .text p {
+    max-width: 65ch;
+    text-wrap: pretty;
   }
   .message { margin-top: 8px; }
+  .message-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 4px;
+  }
+  .message-row .message { margin-top: 0; }
   .error { color: var(--destructive); }
 
   .group {
@@ -342,20 +416,7 @@
     background: var(--card);
   }
 
-  /* Local glass: one translucent surface over Settings' own background, never over a service. */
-  .glass {
-    padding: 12px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent);
-  }
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass {
-      background: color-mix(in srgb, color-mix(in srgb, var(--card) 94%, var(--primary)) 86%, transparent);
-      backdrop-filter: blur(16px) saturate(1.15);
-    }
-  }
-  @media (prefers-reduced-transparency: reduce) {
-    .glass { background: var(--card); backdrop-filter: none; }
-  }
+  .appearance { padding: 12px; }
 
   .row {
     display: flex;
@@ -367,7 +428,7 @@
   }
   .row + .row, .service-row + .service-row { border-top: 1px solid var(--border); }
   .text { min-width: 0; }
-  .text :global(label) { font-size: 14px; font-weight: 500; }
+  .text :global(label) { font-size: var(--text-body); font-weight: 500; }
 
   .service-row {
     display: grid;
@@ -382,7 +443,7 @@
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     background: var(--accent);
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 600;
   }
   .columns span:not(:first-child) { text-align: center; }
@@ -415,7 +476,7 @@
     margin: 0;
     color: var(--foreground);
     font-family: var(--font-display);
-    font-size: 20px;
+    font-size: var(--text-wordmark);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
@@ -431,11 +492,10 @@
     .service-row { grid-template-columns: minmax(0, 1fr); padding-block: 12px; }
     .service-name { font-weight: 600; }
     .service-option { justify-content: space-between; padding-inline-start: 30px; }
-    .option-label { display: inline; color: var(--muted-foreground); font-size: 13px; }
+    .option-label { display: inline; color: var(--muted-foreground); font-size: var(--text-secondary); }
   }
 
   @media (forced-colors: active) {
-    .glass { background: Canvas; backdrop-filter: none; box-shadow: none; }
     .group { border-color: CanvasText; }
   }
 </style>

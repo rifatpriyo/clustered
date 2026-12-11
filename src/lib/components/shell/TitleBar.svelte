@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { APP_NAME } from '$lib/brand';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
+  import { windowActive } from '$lib/windowActive.svelte';
 
   let { pane }: { pane: string | null } = $props();
 
@@ -28,7 +29,7 @@
   });
 </script>
 
-<header class="titlebar" data-tauri-drag-region="deep">
+<header class="titlebar" data-tauri-drag-region="deep" data-active={windowActive.current}>
   <div class="brand">
     <OrioleMark size={20} class="mark" />
     <span class="name">{APP_NAME}</span>
@@ -66,6 +67,13 @@
     border-bottom: 1px solid var(--border);
     user-select: none;
     -webkit-user-select: none;
+    --caption-text: var(--foreground);
+    --caption-mark: var(--primary);
+  }
+  /* In the background the caption dims, as Windows' own captions do. */
+  .titlebar[data-active='false'] {
+    --caption-text: var(--muted-foreground);
+    --caption-mark: var(--muted-foreground);
   }
   .brand {
     display: flex;
@@ -75,13 +83,17 @@
     /* Centres the mark over the rail below it. */
     padding-inline-start: calc((var(--rail-width) - 13px) / 2);
   }
-  .brand :global(.mark) { color: var(--primary); }
+  .brand :global(.mark) {
+    color: var(--caption-mark);
+    transition: color var(--duration-fast) ease;
+  }
   .name {
-    color: var(--foreground);
+    color: var(--caption-text);
+    transition: color var(--duration-fast) ease;
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: var(--text-body);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   .divider {
     flex: none;
@@ -93,7 +105,7 @@
   .pane {
     overflow: hidden;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -106,15 +118,21 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--foreground);
+    color: var(--caption-text);
     /* Windows' own caption glyphs, installed with Windows; nothing is downloaded. */
     font: 10px 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
     cursor: default;
-    transition: background-color var(--duration-fast) var(--motion-ease);
+    /* Colour only, even when pressed, as Windows' own caption buttons are. */
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
   }
-  .controls button:hover { background: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .controls button:hover { background: var(--accent); }
+    .controls .close:hover { background: #c42b1c; color: #ffffff; }
+  }
   .controls button:active { background: var(--selected); }
-  .controls .close:hover { background: #c42b1c; color: #ffffff; }
   .controls .close:active { background: #b22a1b; color: #ffffff; }
   .controls button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 

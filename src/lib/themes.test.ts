@@ -2,7 +2,7 @@
 // and that the native caption colours in Rust match the CSS tokens.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { THEMES } from './theme.svelte';
+import { THEMES, flipsBrightness } from './theme.svelte';
 
 const css = readFileSync(new URL('../app.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const rust = readFileSync(new URL('../../src-tauri/src/appearance.rs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -73,5 +73,27 @@ describe.each(THEMES)('%s theme', (theme) => {
     expect(rgb('rail')).toBe(t.rail);
     expect(rgb('foreground')).toBe(t.foreground);
     expect(rgb('background')).toBe(t.background);
+  });
+});
+
+// Small muted text (12 to 13 px) reaches 7:1 in Oriole and Paper.
+describe.each(['oriole', 'paper'])('%s small text', (theme) => {
+  it.each(['background', 'card'])('--muted-foreground reaches 7:1 on --%s', (bg) => {
+    const t = tokens(theme);
+    const ratio = contrast(t['muted-foreground'], t[bg]);
+    expect(ratio, `${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('flipsBrightness', () => {
+  it('crossfades only between Paper and a dark theme', () => {
+    expect(flipsBrightness('oriole', 'paper')).toBe(true);
+    expect(flipsBrightness('paper', 'midnight')).toBe(true);
+    expect(flipsBrightness('oriole', 'graphite')).toBe(false);
+    expect(flipsBrightness('paper', 'paper')).toBe(false);
+  });
+
+  it('never crossfades the first theme applied', () => {
+    expect(flipsBrightness(undefined, 'paper')).toBe(false);
   });
 });

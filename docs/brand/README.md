@@ -27,3 +27,7 @@ Oriole's icon is a soft ivory bird perched on a round chat bubble, on a warm cha
 - Never recolour, stretch, outline or add effects to the app icon.
 - The mark never replaces or decorates a service's own logo.
 - Write the name **Oriole** in anything a person reads. Use lowercase `oriole` only in ids, package names, file names and storage keys.
+
+## In the app
+
+How the app itself looks and moves (motion, the progress ring, type, corners and contrast) is covered in [`docs/DESIGN.md`](../DESIGN.md).

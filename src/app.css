@@ -18,7 +18,20 @@
 	--pane-width: 720px;
 	--duration-fast: 120ms;
 	--duration: 160ms;
-	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--duration-theme: 200ms;
+	/* Enter, exit and press. Nothing starts slowly while people watch. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	/* Moving from one place on screen to another. */
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	/* Type scale. Tracking tightens to -0.02em at 20 px and above; 0 below. */
+	--text-title: 30px;
+	--text-display: 24px;
+	--text-wordmark: 20px;
+	--text-heading: 16px;
+	--text-body: 14px;
+	--text-secondary: 13px;
+	--text-caption: 12px;
+	--text-badge: 11px;
 	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 	--ring-stroke: 2.25px;
 	--z-badge: 1;
@@ -48,7 +61,7 @@
 	--selected: #342e28;
 	--selected-border: #4d443a;
 	--muted: #3a332c;
-	--muted-foreground: #aba295;
+	--muted-foreground: #b3aa9d;
 	--primary: #e4dcd0;
 	--primary-foreground: #1c1916;
 	--ring: #e4dcd0;
@@ -149,7 +162,7 @@
 	--selected: #ebdcce;
 	--selected-border: #d4bfab;
 	--muted: #e2d9cc;
-	--muted-foreground: #64594f;
+	--muted-foreground: #594e45;
 	--primary: #984327;
 	--primary-foreground: #fffcf6;
 	--ring: #984327;
@@ -208,13 +221,21 @@
 		overflow: hidden;
 		background: var(--background);
 		color: var(--foreground);
-		font: 14px/1.45 var(--font-sans);
+		font: var(--text-body) / 1.45 var(--font-sans);
 		-webkit-font-smoothing: auto;
 	}
 	:focus-visible {
 		outline: 2px solid var(--ring);
 		outline-offset: 2px;
 	}
+}
+
+/* Switching between Paper and a dark theme crossfades the shell. Opacity only,
+   so it stays under reduced motion and spares people a sudden flash. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: var(--duration-theme);
+	animation-timing-function: ease;
 }
 
 /* Menus float over the shell only. A soft, neutral shadow: no colour, no glow. */
@@ -251,19 +272,11 @@
 }
 
 /* Reduced motion: no scaling, sliding or spinning. Only opacity changes remain. */
-@keyframes reduced-pulse {
-	50% {
-		opacity: 0.45;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
 	*::after {
 		transition-property: color, background-color, border-color, outline-color, opacity !important;
-	}
-	.animate-spin {
-		animation: reduced-pulse 1.6s ease-in-out infinite;
 	}
 	[data-slot='dropdown-menu-content'] {
 		--tw-enter-scale: 1;
@@ -274,6 +287,6 @@
 		--tw-exit-translate-y: 0;
 	}
 	[data-slot='button']:active {
-		translate: none;
+		scale: none;
 	}
 }

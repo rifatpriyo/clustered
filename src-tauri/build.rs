@@ -24,6 +24,8 @@ fn main() {
             "clear_finished_downloads",
             "appearance_settings",
             "set_theme",
+            "is_window_active",
+            "open_startup_settings",
         ]),
     ))
     .expect("failed to build Tauri application metadata");

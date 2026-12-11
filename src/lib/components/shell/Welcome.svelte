@@ -1,7 +1,7 @@
 <script lang="ts">
   import { APP_NAME } from '$lib/brand';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
-  import { Spinner } from '$lib/components/ui/spinner';
+  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Service } from '$lib/shell';
 
   // Shown only while no service page covers the content area.
@@ -10,7 +10,7 @@
 
 {#if opening}
   <div class="opening" role="status">
-    <Spinner class="size-5 text-primary" aria-hidden="true" />
+    <ProgressRing size={20} />
     <span>Opening {opening.name}…</span>
   </div>
 {:else}
@@ -32,12 +32,15 @@
 {/if}
 
 <style>
+  /* Appears only if opening takes longer than 200 ms, so a quick open never flashes. */
   .opening {
     display: flex;
     align-items: center;
     gap: 10px;
     color: var(--muted-foreground);
+    animation: opening-appear var(--duration-fast) ease 200ms both;
   }
+  @keyframes opening-appear { from { opacity: 0; } }
   .welcome {
     width: min(100%, 600px);
     padding: 32px 20px;
@@ -50,13 +53,17 @@
   h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 24px;
+    font-size: var(--text-display);
     font-weight: 600;
     letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   p {
-    margin: 6px 0 24px;
+    max-width: 65ch;
+    margin: 6px auto 24px;
     color: var(--muted-foreground);
+    text-wrap: pretty;
   }
   .grid {
     display: grid;
@@ -78,21 +85,23 @@
     background: var(--card);
     color: var(--foreground);
     font: inherit;
-    cursor: pointer;
+    cursor: default;
     transition:
-      background-color var(--duration-fast) var(--motion-ease),
-      border-color var(--duration-fast) var(--motion-ease),
-      transform var(--duration-fast) var(--motion-ease);
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
   .service img { width: 32px; height: 32px; object-fit: contain; }
-  .service:hover { background: var(--accent); border-color: var(--selected-border); }
+  @media (hover: hover) and (pointer: fine) {
+    .service:hover { background: var(--accent); border-color: var(--selected-border); }
+  }
   .service:active { transform: scale(0.97); }
   .service span {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--text-secondary);
   }
 
   @media (prefers-reduced-motion: reduce) {

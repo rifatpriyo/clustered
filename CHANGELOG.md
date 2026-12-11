@@ -4,6 +4,7 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [Unreleased](#unreleased) | | Design polish: calmer motion, one loading ring, switches that never drop a click |
 | [v0.4.0](#v040) | 2026-12-11 | Messaging is now Oriole: new name, icon and default theme, with your data carried over |
 | [v0.3.3](#v033) | 2026-12-11 | Desktop notifications arrive, with logos, sounds and optional previews |
 | [v0.3.2](#v032) | 2026-12-10 | Unread badges for Discord, Gmail work and school accounts, and Slack |
@@ -12,6 +13,26 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 | [v0.2.1](#v021) | 2026-12-06 | External links open in the default browser |
 | [v0.2.0](#v020) | 2026-12-06 | New shell and Settings pane · Messenger and Gmail |
 | [v0.1.0](#v010) | 2026-12-06 | The first eight-service build |
+
+---
+
+## Unreleased
+
+Design polish. Nothing new to learn: Oriole just feels steadier.
+
+### ✨ What you'll notice
+
+| Where | What changed |
+| --- | --- |
+| **Loading** | One loading indicator everywhere: the ring from the icon's chat bubble, on rail tiles, the Downloads button, the start screen and the Downloads list. It appears only if loading takes longer than a moment, so quick opens no longer flash. With reduced motion on, it holds still and gently pulses. |
+| **Rail** | After the first tooltip, moving down the rail shows each tooltip at once, sliding to the next tile instead of blinking. Unread badges fade in. Buttons show the normal arrow pointer, as in Windows. |
+| **Title bar** | Dims when Oriole is in the background, like Windows' own title bars. |
+| **Themes** | Switching between Paper and a dark theme crossfades instead of flashing. Muted text in Oriole and Paper is a little brighter, for easier reading at small sizes. Theme cards respond to a press. |
+| **Settings** | Switches never ignore a click, even while another one is saving. A failed save puts back only the switch that failed. The Appearance group is a plain card, like the others. If a group fails to load, **Try again** loads it again. If startup registration can't change, **Open Startup apps** takes you straight to the right page in Windows Settings. |
+| **Downloads** | Long file names keep their extension visible (`Q3 Board Deck — FINAL (rev….pdf`). Day headings are in sentence case. The list no longer shifts sideways when a scrollbar appears. |
+| **Download alerts** | A finished download's notice waits while Oriole is in the background or minimised, so you see it when you come back. A failed download's notice stays until you dismiss it. |
+| **Menus and buttons** | Menus open with a quick, smooth curve and close faster than they open. Buttons press in slightly. Switches respond to the pointer. |
+| **Errors** | Messages name what failed in plain words, such as "Could not open Telegram." |
 
 ---
 

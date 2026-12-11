@@ -163,6 +163,18 @@ fn registration_state(_app: &AppHandle, _requested: Option<bool>) -> Registratio
     }
 }
 
+/// Windows Settings > Apps > Startup. Fixed here: the shell never passes a URL.
+const STARTUP_SETTINGS_URI: &str = "ms-settings:startupapps";
+
+/// Opens Startup apps in Windows Settings, where people can check what Windows allows.
+#[tauri::command]
+pub fn open_startup_settings(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(STARTUP_SETTINGS_URI, None::<&str>)
+        .map_err(|error| format!("Could not open Windows Settings. {error}"))
+}
+
 #[tauri::command]
 pub fn startup_registration(app: AppHandle) -> RegistrationState {
     registration_state(&app, None)

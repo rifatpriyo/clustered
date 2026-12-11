@@ -2,8 +2,11 @@
   import { invoke } from '@tauri-apps/api/core';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { fade } from 'svelte/transition';
   import { APP_NAME } from '$lib/brand';
+  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
+  import { tooltipDelay } from '$lib/tooltipDelay';
 
   let {
     services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
@@ -34,6 +37,12 @@
   let hovered: TooltipAnchor | undefined;
   let focused: TooltipAnchor | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let showing = false;
+  let hiddenAt: number | null = null;
+  // Moving between tiles crosses a small gap. Waiting this long before hiding
+  // lets the tooltip move to the next tile instead of blinking.
+  const MOVE_GRACE = 80;
 
   export function focusSettings() {
     gear.focus();
@@ -48,17 +57,38 @@
     void invoke('set_rail_tooltip', { tooltip }).catch(console.error);
   }
 
+  function show(anchor: TooltipAnchor) {
+    const rect = anchor.button.getBoundingClientRect();
+    const scrollport = anchor.button.closest('.services')?.getBoundingClientRect();
+    if (scrollport && (rect.top < scrollport.top || rect.bottom > scrollport.bottom)) {
+      hide();
+      return;
+    }
+    // Sent straight to the new position: the native popup moves rather than blinks.
+    sendTooltip({ text: anchor.text, x: rect.right + 12, y: rect.top + 12 });
+    showing = true;
+  }
+
+  /** Hides the tooltip. A reset also makes the next one wait again. */
+  function hide(reset = false) {
+    clearTimeout(timer);
+    clearTimeout(hideTimer);
+    if (showing) sendTooltip(null);
+    hiddenAt = reset ? null : showing ? Date.now() : hiddenAt;
+    showing = false;
+  }
+
   function updateTooltip() {
     clearTimeout(timer);
-    sendTooltip(null);
+    clearTimeout(hideTimer);
     const anchor = hovered ?? focused;
-    if (!anchor) return;
-    timer = setTimeout(() => {
-      const rect = anchor.button.getBoundingClientRect();
-      const scrollport = anchor.button.closest('.services')?.getBoundingClientRect();
-      if (scrollport && (rect.top < scrollport.top || rect.bottom > scrollport.bottom)) return;
-      sendTooltip({ text: anchor.text, x: rect.right + 12, y: rect.top + 12 });
-    }, hovered ? 350 : 0);
+    if (!anchor) {
+      hideTimer = setTimeout(() => hide(), MOVE_GRACE);
+      return;
+    }
+    const delay = tooltipDelay({ showing, hiddenAt }, Date.now(), !hovered);
+    if (delay === 0) show(anchor);
+    else timer = setTimeout(() => show(anchor), delay);
   }
 
   function hover(event: PointerEvent & { currentTarget: HTMLButtonElement }, text: string) {
@@ -73,10 +103,11 @@
     updateTooltip();
   }
 
+  /** Leaving the rail, scrolling, Esc, a click and window blur: hide now and wait again next time. */
   function dismissTooltip() {
     hovered = undefined;
     focused = undefined;
-    updateTooltip();
+    hide(true);
   }
 
   /** Counts keep their own text ("5", "12+", "99+"). Anything without a digit shows a dot. */
@@ -89,16 +120,8 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-{#snippet ring()}
-  <!-- The icon's bubble: a thick ring with round caps, travelling around the tile. -->
-  <svg class="ring" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-    <circle class="track" cx="20" cy="20" r="18" vector-effect="non-scaling-stroke" />
-    <circle class="arc" cx="20" cy="20" r="18" pathLength="100" stroke-dasharray="28 72" vector-effect="non-scaling-stroke" />
-  </svg>
-{/snippet}
-
-<nav class="rail" aria-label="{APP_NAME} navigation">
-  <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
+<nav class="rail" aria-label="{APP_NAME} navigation" onpointerleave={() => { hovered = undefined; hide(true); if (focused) updateTooltip(); }}>
+  <div class="services" onscroll={() => { hovered = undefined; focused = undefined; hide(true); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
       <button
@@ -114,10 +137,10 @@
         onclick={() => { dismissTooltip(); select(service); }}
       >
         <img src={serviceIcon(service.id)} alt="" draggable="false" />
-        {#if opening === service.id}{@render ring()}{/if}
+        {#if opening === service.id}<ProgressRing class="ring" />{/if}
         {#if badge}
           {@const text = badgeText(badge)}
-          <span class="badge" class:dot={!text} aria-hidden="true">{text}</span>
+          <span class="badge" class:dot={!text} aria-hidden="true" in:fade={{ duration: 160 }}>{text}</span>
         {/if}
       </button>
     {/each}
@@ -140,9 +163,9 @@
     onclick={() => { dismissTooltip(); toggleDownloads(); }}
   >
     <DownloadIcon size={22} strokeWidth={1.75} aria-hidden="true" />
-    {#if activeDownloads > 0}{@render ring()}{/if}
+    {#if activeDownloads > 0}<ProgressRing class="ring" />{/if}
     {#if activeDownloads}
-      <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
+      <span class="badge" aria-hidden="true" in:fade={{ duration: 160 }}>{activeDownloads > 99 ? '99+' : activeDownloads}</span>
     {/if}
   </button>
   <button
@@ -200,13 +223,15 @@
     border-radius: var(--radius);
     background: transparent;
     color: var(--muted-foreground);
-    cursor: pointer;
+    cursor: default;
     transition:
-      background-color var(--duration-fast) var(--motion-ease),
-      border-color var(--duration-fast) var(--motion-ease),
-      transform var(--duration-fast) var(--motion-ease);
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
-  .tile:hover { background: var(--accent); color: var(--foreground); }
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover { background: var(--accent); color: var(--foreground); }
+  }
   .tile:active { transform: scale(0.97); }
   .tile:focus-visible {
     outline: 2px solid var(--ring);
@@ -235,28 +260,22 @@
     pointer-events: none;
   }
 
-  /* Opening and saving: a round-capped ring that travels around the icon. Static under reduced motion. */
+  /* Opening and saving: Oriole's progress ring around the icon. */
   .tile[aria-busy='true'] { cursor: progress; }
-  .ring {
+  .tile :global(.ring) {
     position: absolute;
     inset: 3px;
     width: calc(100% - 6px);
     height: calc(100% - 6px);
-    overflow: visible;
-    fill: none;
-    stroke-width: var(--ring-stroke);
-    animation: orbit 0.9s linear infinite;
-    pointer-events: none;
   }
-  .saving .ring {
+  .saving :global(.ring) {
     inset: 6px;
     width: calc(100% - 12px);
     height: calc(100% - 12px);
-    animation-duration: 1.4s;
   }
-  .ring .track { stroke: color-mix(in srgb, var(--primary) 18%, transparent); }
-  .ring .arc { stroke: var(--primary); stroke-linecap: round; }
-  @keyframes orbit { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .saving :global(.ring) { animation-duration: 1.4s, var(--duration-fast); }
+  }
 
   .badge {
     position: absolute;
@@ -270,7 +289,7 @@
     background: var(--primary);
     box-shadow: 0 0 0 2px var(--rail);
     color: var(--primary-foreground);
-    font-size: 11px;
+    font-size: var(--text-badge);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 18px;
@@ -288,8 +307,6 @@
   @media (prefers-reduced-motion: reduce) {
     .tile { transition: background-color var(--duration-fast) linear, border-color var(--duration-fast) linear; }
     .tile:active { transform: none; }
-    .ring { animation: none; }
-    .ring .track { stroke: color-mix(in srgb, var(--primary) 55%, transparent); }
   }
 
   @media (forced-colors: active) {
@@ -298,7 +315,5 @@
     .tile[aria-current='true'] { border-color: Highlight; }
     .tile[aria-current='true']::before,
     .badge { background: Highlight; color: HighlightText; forced-color-adjust: none; }
-    .ring { forced-color-adjust: none; }
-    .ring .track, .ring .arc { stroke: Highlight; }
   }
 </style>

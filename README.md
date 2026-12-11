@@ -194,6 +194,7 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.0_x
 | `src-tauri/windows/installer-hooks.nsh` | The installer step that offers to remove Messaging |
 | `src/lib/brand.ts`, `src/lib/components/brand/` | The app's name and tagline, and the Oriole mark |
 | `docs/brand/` | Icon and mark sources, colours and usage rules |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Design rules: motion, the progress ring, type, corners and contrast |
 | `scripts/installer-art.ps1` | Renders the installer's header and sidebar images |
 
 </details>

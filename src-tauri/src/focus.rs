@@ -7,7 +7,7 @@
 // A small page script lets Oriole report when its window is inactive, the
 // same signal a browser tab gets when its window goes to the background.
 
-use tauri::{AppHandle, Manager, Webview};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Webview};
 
 use crate::services::Service;
 
@@ -65,7 +65,13 @@ pub fn window_active(app: &AppHandle) -> bool {
     shell.is_focused().unwrap_or(true)
 }
 
-/// Tell every loaded service page whether Oriole is active. Runs after
+/// The shell's starting value for `window-active`.
+#[tauri::command]
+pub fn is_window_active(app: AppHandle) -> bool {
+    window_active(&app)
+}
+
+/// Tell every loaded service page, and the shell, whether Oriole is active. Runs after
 /// the current window message, once Windows has settled the foreground.
 pub fn sync_all(app: &AppHandle) {
     crate::webviews::after_callback(app, |app| {
@@ -82,6 +88,8 @@ pub fn sync_all(app: &AppHandle) {
                 sync(&view, active);
             }
         }
+        // The title bar dims and the download toast pauses while Oriole is in the background.
+        let _ = app.emit_to(EventTarget::webview("shell"), "window-active", active);
     });
 }
 
