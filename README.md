@@ -7,7 +7,7 @@
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#v032"><img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-6ee7b7?style=flat-square"></a>
+  <a href="CHANGELOG.md#v033"><img alt="Version 0.3.3" src="https://img.shields.io/badge/version-0.3.3-6ee7b7?style=flat-square"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -65,7 +65,7 @@ Messaging puts the official web apps for Telegram, Discord, WhatsApp, Google Cla
     </td>
     <td width="33%" valign="top">
       <h3>🔔 Quiet alerts</h3>
-      Opt-in Windows notifications per service. Clicking one opens the service it came from.
+      Opt-in Windows notifications per service, with the service logo and sound. Clicking one opens the service it came from.
     </td>
     <td width="33%" valign="top">
       <h3>🪟 Tray and startup</h3>
@@ -73,6 +73,13 @@ Messaging puts the official web apps for Telegram, Discord, WhatsApp, Google Cla
     </td>
   </tr>
 </table>
+
+## ✨ What's new in v0.3.3
+
+**Desktop notifications that actually arrive.** Discord, WhatsApp, Telegram and Gmail banners now pop up while Messaging is in the background, each with the service's logo and a chat or mail sound. A new Settings switch, off by default, shows the sender and the start of the message. See the [changelog](CHANGELOG.md#v033) for what was wrong.
+
+> [!TIP]
+> Some services keep their own notification switch. In Messaging, turn on Discord's **User Settings → Notifications → Enable Desktop Notifications** and Gmail's **Settings → General → Desktop notifications**.
 
 ## ✨ What's new in v0.3.2
 
@@ -172,7 +179,7 @@ Pick a theme under **Settings → Appearance**. It applies instantly, recolours 
 | **Download files in place** | Downloads save to your Windows Downloads folder. The download button on the rail lists them, newest first, with **Open**, **Show in folder** and **Remove from list**. |
 | **Keep it running** | Turn on **Close to system tray** to keep Messaging running when the window closes. The tray menu offers **Show window** and **Quit**. |
 | **Start with Windows** | **Start in the tray when I sign in to Windows** launches Messaging quietly, and **Load at sign-in** chooses which services preload. This needs the installed build. |
-| **Opt in to alerts** | Eligible website notifications show a generic Windows banner. Selecting it restores Messaging and opens that service. Delivery depends on the service and on Windows notification settings. |
+| **Opt in to alerts** | Turn on **Desktop alerts** per service in Settings. Banners say "New message" unless you turn on **Show sender and message in alerts**. Selecting one restores Messaging and opens that service. The service's own notification setting and Windows notification settings must also allow it. |
 | **Make it yours** | Choose Match Windows, Graphite, Lamplight, Midnight or Paper in **Settings → Appearance**. |
 
 ## 🛡️ Privacy and safety
@@ -203,7 +210,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.2_x64-setup.exe`. Install that build to use the Windows startup switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Messaging_0.3.3_x64-setup.exe`. Install that build to use the Windows startup switch.
 
 <details>
 <summary><strong>Project map</strong></summary>
@@ -258,7 +265,7 @@ Google may block sign-in in embedded browsers, and some schools disable it. Gmai
 
 <br>
 
-Windows startup registration only works in the installed build. Build and install `Messaging_0.3.2_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
+Windows startup registration only works in the installed build. Build and install `Messaging_0.3.3_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
 
 </details>
 

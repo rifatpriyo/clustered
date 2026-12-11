@@ -300,6 +300,22 @@ fn ensure_loaded(
         .data_directory(data_directory.clone())
         .focused(false)
         .devtools(cfg!(debug_assertions))
+        .initialization_script(crate::focus::SCRIPT)
+        .on_page_load(move |view, load| {
+            if load.event() == PageLoadEvent::Finished {
+                let active = crate::focus::window_active(view.app_handle());
+                crate::focus::sync(&view, active);
+            }
+            if service_id.uses_profile_popups()
+                && service_id != Service::Slack
+                && ((service_id == Service::Teams
+                    && !crate::unread::is_teams_chat_page(load.url()))
+                    || (service_id.has_contextual_signals()
+                        && load.event() == PageLoadEvent::Started))
+            {
+                crate::unread::clear(&view, service_id);
+            }
+        })
         .on_download(crate::downloads::handler(app.clone(), service_id))
         .on_new_window(service_popup_handler(
             app.clone(),
@@ -313,21 +329,7 @@ fn ensure_loaded(
     let builder = if service_id.uses_profile_popups() {
         let builder =
             builder.on_navigation(traced_navigation(service.label.to_owned(), work_navigation));
-        if service_id != Service::Slack {
-            builder
-                .on_document_title_changed(crate::unread::title_handler(service_id))
-                .on_page_load(move |view, load| {
-                    if (service_id == Service::Teams
-                        && !crate::unread::is_teams_chat_page(load.url()))
-                        || (service_id.has_contextual_signals()
-                            && load.event() == PageLoadEvent::Started)
-                    {
-                        crate::unread::clear(&view, service_id);
-                    }
-                })
-        } else {
-            builder.on_document_title_changed(crate::unread::title_handler(service_id))
-        }
+        builder.on_document_title_changed(crate::unread::title_handler(service_id))
     } else if service_id.supports_preferences() {
         builder.on_document_title_changed(crate::unread::title_handler(service_id))
     } else {

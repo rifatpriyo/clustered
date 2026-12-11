@@ -4,12 +4,44 @@ Every notable change to Messaging, newest first. Dates are in `YYYY-MM-DD` form.
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [v0.3.3](#v033) | 2026-12-11 | Desktop notifications arrive, with logos, sounds and optional previews |
 | [v0.3.2](#v032) | 2026-12-10 | Unread badges for Discord, Gmail work and school accounts, and Slack |
 | [v0.3.1](#v031) | 2026-12-10 | Attachments download when clicked · five themes and a redesigned shell |
 | [v0.3.0](#v030) | 2026-12-10 | Downloads inside Messaging, with a Downloads pane and history |
 | [v0.2.1](#v021) | 2026-12-06 | External links open in the default browser |
 | [v0.2.0](#v020) | 2026-12-06 | New shell and Settings pane · Messenger and Gmail |
 | [v0.1.0](#v010) | 2026-12-06 | The first eight-service build |
+
+---
+
+## v0.3.3
+
+**2026-12-11** · Desktop notifications arrive, and they look like they came from the service.
+
+### 🐛 Fixed: no desktop notifications from any service
+
+Desktop alerts were switched on, but no banner ever appeared. Three separate faults each blocked notifications.
+
+| What went wrong | How it was fixed |
+| --- | --- |
+| **No service could notify.** A page raises a notification only once the browser allows it, and no service profile had been allowed. Windows had no notification history for Messaging at all. | Each service's own site is granted notification permission when its view opens (`SetPermissionState`), and a permission request from a trusted service origin is allowed. Other sites still have to ask. The **Desktop alerts** switches still decide whether a banner appears. |
+| **Pages thought you were always looking.** In WebView2, `document.hasFocus()` follows focus inside Messaging, not whether Messaging is the active window. Chat pages took that to mean the user was reading, so they skipped notifications. WhatsApp also marked new messages read, and sent read receipts, while Messaging was behind another app. | A small page script lets Messaging report when its window is inactive. `hasFocus()` then returns false and the page receives `blur`, as a browser tab does when its window goes to the background. Messaging follows foreground changes with a system hook (`EVENT_SYSTEM_FOREGROUND`), because the main window gets no focus event while keyboard focus is inside a service page. |
+| **Plain banners.** Banners showed only the service name and "New message", with no picture and the default sound. | Each banner carries the service's logo, and the developer build registers the Messaging icon. Chats play the Windows chat sound and Gmail plays the mail sound. A page that asks for silence stays silent. |
+
+### ✨ Added: message previews, off by default
+
+**Settings → Show sender and message in alerts** shows who wrote and the start of the message, with "via Discord" (or the service's name) underneath. Previews are cut at 200 characters, and page text is escaped before Windows sees it. It is off by default, because Windows keeps banners in its notification centre where anyone who can see the screen can read them.
+
+### Notes
+
+- Some services have their own switch, saved separately for each place you use them. The Discord inside Messaging had desktop notifications off, even though another Discord had them on. Gmail's desktop notifications are off by default.
+- WhatsApp doesn't notify for messages you send yourself, even to your own chat.
+
+**How it was found.** The trace now logs each notification a page raises and each change of Messaging's active state. Test notifications showed what Windows received. With previews off it was "Discord – New message"; with previews on it was the sender, the text and "via Discord". A recorder in the Discord page showed its focus events and that it never tried to notify until its own switch was on.
+
+**Checked** with real messages: Telegram and Discord direct messages showed banners while Messaging was in the background. WhatsApp from a friend and Gmail were not rechecked after the focus fix.
+
+**Tests:** banner text with and without previews, escaping of page text, the icon and sound choice, the preview setting's default, and the focus script.
 
 ---
 

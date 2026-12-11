@@ -5,6 +5,7 @@ mod appearance;
 mod chrome;
 mod desktop;
 mod downloads;
+mod focus;
 mod links;
 mod notifications;
 mod profile;
@@ -47,6 +48,7 @@ fn main() {
             appearance::apply(app.handle(), theme);
             notifications::setup(app);
             downloads::setup(app.handle());
+            focus::watch(app.handle());
             let tray_available = desktop::setup(app);
             startup::ready(app.handle(), tray_available);
             if minimized && tray_available {
@@ -65,6 +67,8 @@ fn main() {
             unread::sync_unread,
             notifications::desktop_alerts,
             notifications::set_desktop_alert,
+            notifications::alert_previews,
+            notifications::set_alert_previews,
             desktop::tray_settings,
             desktop::set_close_to_tray,
             desktop::set_preload_chat,
