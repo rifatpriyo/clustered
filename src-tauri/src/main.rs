@@ -45,7 +45,7 @@ fn main() {
         .manage(downloads::Downloads::default())
         .manage(appearance::Appearance::default())
         .setup(move |app| {
-            // Messaging's folders move before anything creates Oriole's, so
+            // Data from before the rename moves before anything creates Oriole's folders, so
             // the shell window is built here rather than from the config.
             if !migrate::run(app) {
                 std::process::exit(0);
