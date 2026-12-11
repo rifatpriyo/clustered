@@ -1,10 +1,10 @@
 // Window focus for service pages.
 //
 // WebView2 keeps `document.hasFocus()` true while another app is in front,
-// because a page's focus follows focus inside Messaging rather than whether
-// the Messaging window is active. Chat pages read that as "the user is
+// because a page's focus follows focus inside Oriole rather than whether
+// the Oriole window is active. Chat pages read that as "the user is
 // looking", so they skip desktop notifications and mark new messages read.
-// A small page script lets Messaging report when its window is inactive, the
+// A small page script lets Oriole report when its window is inactive, the
 // same signal a browser tab gets when its window goes to the background.
 
 use tauri::{AppHandle, Manager, Webview};
@@ -12,13 +12,13 @@ use tauri::{AppHandle, Manager, Webview};
 use crate::services::Service;
 
 pub const SCRIPT: &str = r#"(() => {
-  if (Object.prototype.hasOwnProperty.call(window, '__messagingWindowActive')) return;
+  if (Object.prototype.hasOwnProperty.call(window, '__orioleWindowActive')) return;
   const nativeHasFocus = Document.prototype.hasFocus;
   let away = false;
   Document.prototype.hasFocus = function hasFocus() {
     return !away && nativeHasFocus.call(this);
   };
-  Object.defineProperty(window, '__messagingWindowActive', {
+  Object.defineProperty(window, '__orioleWindowActive', {
     value(active) {
       const next = !active;
       if (next === away) return;
@@ -31,14 +31,14 @@ pub const SCRIPT: &str = r#"(() => {
 })();"#;
 
 fn call(active: bool) -> String {
-    format!("window.__messagingWindowActive?.({active});")
+    format!("window.__orioleWindowActive?.({active});")
 }
 
 pub fn sync(view: &Webview, active: bool) {
     let _ = view.eval(call(active));
 }
 
-/// Whether the Messaging window is the active window. A service popup in
+/// Whether the Oriole window is the active window. A service popup in
 /// front of it counts as away, like any other window.
 pub fn window_active(app: &AppHandle) -> bool {
     let Some(shell) = app.get_window("shell") else {
@@ -65,7 +65,7 @@ pub fn window_active(app: &AppHandle) -> bool {
     shell.is_focused().unwrap_or(true)
 }
 
-/// Tell every loaded service page whether Messaging is active. Runs after
+/// Tell every loaded service page whether Oriole is active. Runs after
 /// the current window message, once Windows has settled the foreground.
 pub fn sync_all(app: &AppHandle) {
     crate::webviews::after_callback(app, |app| {
@@ -86,7 +86,7 @@ pub fn sync_all(app: &AppHandle) {
 }
 
 /// Follow foreground changes system-wide. When keyboard focus is inside a
-/// service page, it lives in WebView2's own window, so Messaging's main
+/// service page, it lives in WebView2's own window, so Oriole's main
 /// window gets no focus event when the user switches to another app.
 #[cfg(windows)]
 pub fn watch(app: &AppHandle) {
@@ -146,8 +146,8 @@ mod tests {
     #[test]
     fn the_page_script_guards_itself_and_the_call_is_optional() {
         assert!(SCRIPT.contains("nativeHasFocus.call(this)"));
-        assert!(SCRIPT.contains("hasOwnProperty.call(window, '__messagingWindowActive')"));
-        assert_eq!(call(false), "window.__messagingWindowActive?.(false);");
-        assert_eq!(call(true), "window.__messagingWindowActive?.(true);");
+        assert!(SCRIPT.contains("hasOwnProperty.call(window, '__orioleWindowActive')"));
+        assert_eq!(call(false), "window.__orioleWindowActive?.(false);");
+        assert_eq!(call(true), "window.__orioleWindowActive?.(true);");
     }
 }

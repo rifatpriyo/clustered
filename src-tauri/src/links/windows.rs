@@ -57,7 +57,7 @@ impl PopupRequests {
     }
 }
 
-/// Messaging lists downloads in its own pane. WebView2 still opens its
+/// Oriole lists downloads in its own pane. WebView2 still opens its
 /// built-in Downloads flyout over a service when a popup's download is handed
 /// back to the page that opened it, so close the flyout whenever it opens.
 unsafe fn close_download_flyout(core: &ICoreWebView2) -> windows::core::Result<()> {
@@ -331,11 +331,15 @@ pub fn launch(app: &AppHandle, service: Service, link: BrowserLink) {
                 "Could not open a link from {} (Windows code {code}).",
                 service.spec().name
             );
+            let title: Vec<_> = crate::brand::name(app)
+                .encode_utf16()
+                .chain([0])
+                .collect();
             unsafe {
                 MessageBoxW(
                     hwnd,
                     windows_sys::core::w!("Couldn't open your default browser. Try the link again or check your Windows default apps."),
-                    windows_sys::core::w!("Messaging"),
+                    title.as_ptr(),
                     MB_ICONWARNING,
                 );
             }

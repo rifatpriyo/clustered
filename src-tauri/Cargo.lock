@@ -703,26 +703,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "desktop-messaging"
-version = "0.3.3"
-dependencies = [
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tempfile",
- "url",
- "uuid",
- "webview2-com",
- "windows",
- "windows-sys 0.61.2",
- "winreg",
-]
-
-[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2452,6 +2432,26 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "oriole"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "url",
+ "uuid",
+ "webview2-com",
+ "windows",
+ "windows-sys 0.61.2",
+ "winreg",
 ]
 
 [[package]]

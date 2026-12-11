@@ -1,6 +1,7 @@
 // Theme choice, resolution and persistence. Rust stores the choice and this
 // file applies it to the shell.
 import { invoke } from '@tauri-apps/api/core';
+import { APP_NAME } from './brand';
 
 export const THEMES = ['graphite', 'lamplight', 'midnight', 'paper'] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -14,7 +15,9 @@ export const THEME_OPTIONS: { id: ThemeChoice; name: string; description: string
   { id: 'paper', name: 'Paper', description: 'Warm ivory, terracotta accent' },
 ];
 
-const STORAGE_KEY = 'messaging.theme';
+const STORAGE_KEY = 'oriole.theme';
+/** The key Messaging used before v0.4.0. Read once, then removed. */
+const LEGACY_STORAGE_KEY = 'messaging.theme';
 const darkQuery = '(prefers-color-scheme: dark)';
 
 export function isThemeChoice(value: unknown): value is ThemeChoice {
@@ -40,6 +43,13 @@ export function applyStoredTheme() {
   let stored: string | null = null;
   try {
     stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === null) {
+      stored = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (stored !== null) {
+        localStorage.setItem(STORAGE_KEY, stored);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
+    }
   } catch {
     stored = null;
   }
@@ -103,7 +113,7 @@ class ThemeState {
         try {
           await invoke('set_theme', { theme: latest });
         } catch {
-          this.error = 'Could not save the theme. It applies until Messaging restarts.';
+          this.error = `Could not save the theme. It applies until ${APP_NAME} restarts.`;
         }
       }
     } finally {

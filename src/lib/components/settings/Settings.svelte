@@ -2,6 +2,7 @@
   import { getVersion } from '@tauri-apps/api/app';
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
+  import { APP_NAME, TAGLINE } from '$lib/brand';
   import { Label } from '$lib/components/ui/label';
   import { Switch } from '$lib/components/ui/switch';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
@@ -182,7 +183,7 @@
                 {#if tray && !tray.trayAvailable}
                   System tray unavailable
                 {:else}
-                  Messaging keeps running in the tray when you close the window.
+                  {APP_NAME} keeps running in the tray when you close the window.
                 {/if}
               </p>
             </div>
@@ -213,7 +214,7 @@
       <section aria-labelledby="services-heading" class="services">
         <header>
           <h2 id="services-heading">Services</h2>
-          <p>Selected services load when Messaging starts at Windows sign-in.</p>
+          <p>Selected services load when {APP_NAME} starts at Windows sign-in.</p>
         </header>
         <div class="group">
           <div class="service-row columns" aria-hidden="true">
@@ -280,8 +281,8 @@
           <h2 id="about-heading">About</h2>
         </header>
         <div class="group about">
-          <p class="app-name">Messaging{version ? ` ${version}` : ''}</p>
-          <p>Eight messaging, mail and classroom services in one Windows window.</p>
+          <p class="app-name">{APP_NAME}{version ? ` ${version}` : ''}</p>
+          <p>{TAGLINE}</p>
         </div>
       </section>
     </div>

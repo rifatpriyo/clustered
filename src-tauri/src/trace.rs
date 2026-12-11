@@ -1,7 +1,9 @@
 // Opt-in tracing for popup, navigation and download decisions.
 //
 // Debug builds always trace to their console. Release builds trace only when
-// MESSAGING_DEBUG_LINKS=1 is set, and stay quiet otherwise.
+// ORIOLE_DEBUG_LINKS=1 is set, and stay quiet otherwise. The old name,
+// MESSAGING_DEBUG_LINKS=1, is still accepted for v0.4.0 so instructions
+// written before the rename keep working.
 
 use std::sync::OnceLock;
 
@@ -11,7 +13,9 @@ pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
         cfg!(debug_assertions)
-            || std::env::var_os("MESSAGING_DEBUG_LINKS").is_some_and(|value| value == "1")
+            || ["ORIOLE_DEBUG_LINKS", "MESSAGING_DEBUG_LINKS"]
+                .into_iter()
+                .any(|name| std::env::var_os(name).is_some_and(|value| value == "1"))
     })
 }
 

@@ -2,6 +2,7 @@
 
 mod activation;
 mod appearance;
+mod brand;
 mod chrome;
 mod desktop;
 mod downloads;
@@ -83,7 +84,7 @@ fn main() {
             appearance::set_theme
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build Messaging")
+        .expect("failed to build Oriole")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 desktop::exit(app);

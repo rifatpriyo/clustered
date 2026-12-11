@@ -15,7 +15,7 @@ use tauri::{
 
 use crate::{notifications, services::Service, settings, webviews};
 
-const TRAY_ID: &str = "messaging";
+const TRAY_ID: &str = "oriole";
 const SETTINGS_FILE: &str = "window-settings.json";
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -64,8 +64,9 @@ pub fn setup(app: &App) -> bool {
 }
 
 fn create_tray(app: &App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show-window", "Show window", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let name = crate::brand::name(app);
+    let show = MenuItem::with_id(app, "show-window", format!("Open {name}"), true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit_item])?;
     let icon =
         app.default_window_icon()
@@ -74,7 +75,7 @@ fn create_tray(app: &App) -> tauri::Result<()> {
             )))?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon.clone())
-        .tooltip(app.config().product_name.as_deref().unwrap_or("Messaging"))
+        .tooltip(name)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {

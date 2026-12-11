@@ -138,7 +138,7 @@ fn read_or_change(registration: &impl Registration, requested: Option<bool>) -> 
     let write_ok = requested.is_none_or(|enabled| registration.set_registered(enabled));
     let enabled = registration.registered();
     let error = if !write_ok || (enabled.is_some() && requested.is_some() && enabled != requested) {
-        Some("Could not change startup registration. Open Messaging normally from Start and check Windows Settings > Apps > Startup.")
+        Some("Could not change startup registration. Open Oriole normally from Start and check Windows Settings > Apps > Startup.")
     } else if enabled.is_none() {
         Some("Could not read startup registration. Reopen Settings to retry.")
     } else {
@@ -159,7 +159,7 @@ fn registration_state(_app: &AppHandle, _requested: Option<bool>) -> Registratio
     }
     RegistrationState {
         enabled: None,
-        error: Some("Install Messaging with the Windows installer to change startup registration."),
+        error: Some("Install Oriole with the Windows installer to change startup registration."),
     }
 }
 
@@ -180,14 +180,14 @@ mod tests {
 
     #[test]
     fn only_an_exact_argument_after_the_executable_counts() {
-        assert!(minimized_launch(["Messaging.exe", "--minimized"]));
+        assert!(minimized_launch(["Oriole.exe", "--minimized"]));
         for args in [
             vec!["--minimized"],
-            vec!["Messaging.exe"],
-            vec!["Messaging.exe", "--minimized=true"],
-            vec!["Messaging.exe", "--Minimized"],
-            vec!["Messaging.exe", " --minimized"],
-            vec!["Messaging.exe", "--other --minimized"],
+            vec!["Oriole.exe"],
+            vec!["Oriole.exe", "--minimized=true"],
+            vec!["Oriole.exe", "--Minimized"],
+            vec!["Oriole.exe", " --minimized"],
+            vec!["Oriole.exe", "--other --minimized"],
         ] {
             assert!(!minimized_launch(args));
         }

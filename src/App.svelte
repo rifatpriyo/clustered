@@ -91,7 +91,7 @@
       selection = state.selection;
     }).catch(() => {
       // The native session survives a reload of the shell, so reloading is a safe retry.
-      if (!disposed) fail('Could not load messaging services.', () => location.reload());
+      if (!disposed) fail('Could not load your services.', () => location.reload());
     });
 
     async function subscribe() {

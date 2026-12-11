@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { APP_NAME } from '$lib/brand';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
@@ -88,7 +89,7 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-<nav class="rail" aria-label="Messaging navigation">
+<nav class="rail" aria-label="{APP_NAME} navigation">
   <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
