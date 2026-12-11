@@ -9,6 +9,8 @@ fn main() {
             "sync_unread",
             "desktop_alerts",
             "set_desktop_alert",
+            "alert_previews",
+            "set_alert_previews",
             "tray_settings",
             "set_close_to_tray",
             "set_preload_chat",

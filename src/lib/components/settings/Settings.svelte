@@ -17,6 +17,9 @@
   let loadingAlerts = $state(true);
   let savingAlerts = $state(false);
   let alertError = $state('');
+  let previews = $state<boolean>();
+  let savingPreviews = $state(false);
+  let previewError = $state('');
   let tray = $state<TraySettings>();
   let savingTray = $state(false);
   let trayError = $state('');
@@ -38,6 +41,11 @@
       alertError = 'Could not load desktop alert settings.';
     }).finally(() => {
       loadingAlerts = false;
+    });
+    void invoke<boolean>('alert_previews').then((value) => {
+      previews = value;
+    }).catch(() => {
+      previewError = 'Could not load the message preview setting.';
     });
     void invoke<TraySettings>('tray_settings').then((settings) => {
       tray = settings;
@@ -69,6 +77,22 @@
       alertError = 'Could not save your desktop alert setting.';
     } finally {
       savingAlerts = false;
+    }
+  }
+
+  async function setPreviews(enabled: boolean) {
+    if (previews === undefined || savingPreviews) return;
+    const previous = previews;
+    previews = enabled;
+    savingPreviews = true;
+    previewError = '';
+    try {
+      await invoke('set_alert_previews', { enabled });
+    } catch {
+      previews = previous;
+      previewError = 'Could not save the message preview setting.';
+    } finally {
+      savingPreviews = false;
     }
   }
 
@@ -227,6 +251,25 @@
         {#if alertError}
           <p class="message error" role="alert">{alertError}</p>
         {/if}
+        <div class="group previews">
+          <div class="row">
+            <div class="text">
+              <Label for="alert-previews">Show sender and message in alerts</Label>
+              <p id="alert-previews-help">
+                Alerts show who wrote and the start of their message. Windows keeps them in its notification
+                centre, and anyone who can see your screen can read them. When off, alerts only say
+                “New message”.
+              </p>
+            </div>
+            <Switch id="alert-previews" aria-describedby="alert-previews-help"
+              bind:checked={() => previews === true, (value) => void setPreviews(value)}
+              disabled={previews === undefined}
+              aria-disabled={savingPreviews || undefined} />
+          </div>
+        </div>
+        {#if previewError}
+          <p class="message error" role="alert">{previewError}</p>
+        {/if}
         {#if unconfigurable.length}
           <p class="message">{unconfigurable.join(' and ')} has no options yet.</p>
         {/if}
@@ -347,6 +390,8 @@
     gap: 16px;
   }
   .option-label { display: none; }
+
+  .previews { margin-top: 12px; }
 
   .about { padding: 14px 16px; }
   .about .app-name { margin: 0 0 2px; color: var(--foreground); font-size: 14px; font-weight: 600; }

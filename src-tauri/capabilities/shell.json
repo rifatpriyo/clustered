@@ -12,6 +12,8 @@
     "allow-sync-unread",
     "allow-desktop-alerts",
     "allow-set-desktop-alert",
+    "allow-alert-previews",
+    "allow-set-alert-previews",
     "allow-tray-settings",
     "allow-set-close-to-tray",
     "allow-set-preload-chat",

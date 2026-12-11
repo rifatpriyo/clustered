@@ -11,8 +11,13 @@ use tauri::{AppHandle, Manager, Webview};
 use url::Url;
 use webview2_com::{
     take_pwstr,
-    Microsoft::Web::WebView2::Win32::{ICoreWebView2Notification, ICoreWebView2_24},
+    Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Notification, ICoreWebView2Profile4, ICoreWebView2_24,
+        COREWEBVIEW2_PERMISSION_KIND, COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS,
+        COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+    },
     NotificationCloseRequestedEventHandler, NotificationReceivedEventHandler,
+    PermissionRequestedEventHandler, SetPermissionStateCompletedHandler,
 };
 use windows::{
     core::{Interface, Result, HSTRING, PWSTR},
@@ -35,7 +40,10 @@ use windows_sys::Win32::{
 };
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
-use super::{click_callback, open_service, route, Alerts, Service};
+use super::{
+    banner, click_callback, open_service, route, toast_xml, trusted_origin, Alerts, Icons,
+    Previews, Service,
+};
 
 // WebView2 interfaces belong to the window's STA. WinRT callbacks only post an
 // ID back to that thread and never capture a WebView2 COM pointer.
@@ -53,6 +61,10 @@ pub(super) fn register_identity(app: &AppHandle) {
     let user = RegKey::predef(HKEY_CURRENT_USER);
     if let Ok((key, _)) = user.create_subkey(format!(r"Software\Classes\AppUserModelId\{id}")) {
         let _ = key.set_value("DisplayName", &display_name);
+        // Without an icon, banners from developer runs show a blank square.
+        if let Some(icon) = app.state::<Icons>().app() {
+            let _ = key.set_value("IconUri", &icon.as_os_str());
+        }
     }
     let wide: Vec<_> = id.encode_utf16().chain(std::iter::once(0)).collect();
     unsafe {
@@ -65,12 +77,55 @@ pub(super) fn register_identity(app: &AppHandle) {
 struct Registration {
     core: ICoreWebView2_24,
     token: i64,
+    permission: i64,
 }
 
 impl Drop for Registration {
     fn drop(&mut self) {
         let _ = unsafe { self.core.remove_NotificationReceived(self.token) };
+        let _ = unsafe { self.core.remove_PermissionRequested(self.permission) };
     }
+}
+
+// The service's own site may send notifications, so the page raises them and
+// the alert switch decides whether a banner appears. Granting up front keeps
+// `Notification.permission` at "granted" for pages that never ask; the request
+// handler covers the other hosts a work chat runs on.
+unsafe fn allow_notifications(core: &ICoreWebView2_24, service: Service) -> Result<i64> {
+    if let Ok(origin) = Url::parse(service.spec().url) {
+        let origin = origin.origin().ascii_serialization();
+        if let Ok(profile) = core
+            .Profile()
+            .and_then(|profile| profile.cast::<ICoreWebView2Profile4>())
+        {
+            let _ = profile.SetPermissionState(
+                COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS,
+                &HSTRING::from(origin),
+                COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+                &SetPermissionStateCompletedHandler::create(Box::new(|_| Ok(()))),
+            );
+        }
+    }
+    let handler = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+        args.PermissionKind(&mut kind)?;
+        if kind != COREWEBVIEW2_PERMISSION_KIND_NOTIFICATIONS {
+            return Ok(());
+        }
+        let mut uri = PWSTR::null();
+        args.Uri(&mut uri)?;
+        let origin = Url::parse(&take_pwstr(uri))
+            .map(|url| url.origin().ascii_serialization())
+            .unwrap_or_default();
+        if trusted_origin(service, &origin) {
+            args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+        }
+        Ok(())
+    }));
+    let mut token = 0;
+    core.add_PermissionRequested(&handler, &mut token)?;
+    Ok(token)
 }
 
 pub(super) fn attach(view: &Webview, service: Service) {
@@ -112,6 +167,9 @@ pub(super) fn attach(view: &Webview, service: Service) {
                         } else {
                             None
                         };
+                        crate::trace::link_trace!(
+                            "notification {service:?} origin={origin} enabled={enabled} foreground={foreground} focused={focused}"
+                        );
                         if let Some((name, body)) = route(
                             service,
                             &origin,
@@ -132,7 +190,16 @@ pub(super) fn attach(view: &Webview, service: Service) {
                         Ok(())
                     }));
                 core.add_NotificationReceived(&callback, &mut token)?;
-                Ok::<_, windows::core::Error>(Registration { core, token })
+                let permission = if service.supports_preferences() {
+                    allow_notifications(&core, service).unwrap_or(0)
+                } else {
+                    0
+                };
+                Ok::<_, windows::core::Error>(Registration {
+                    core,
+                    token,
+                    permission,
+                })
             })()
         };
         match registered {
@@ -193,8 +260,8 @@ fn take_toast(id: u64) -> Option<ActiveToast> {
 fn show_toast(
     app: &AppHandle,
     service: Service,
-    title: &str,
-    body: &str,
+    title: &'static str,
+    body: &'static str,
     page: ICoreWebView2Notification,
 ) -> Result<()> {
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
@@ -208,17 +275,29 @@ fn show_toast(
     {
         return Ok(());
     }
-    // Only the service's fixed display name and generic body reach Windows.
-    let xml = XmlDocument::new()?;
+    // Without previews, only the service's name and a generic body reach Windows.
+    let preview = app.state::<Previews>().shown().then(|| unsafe {
+        let (mut sender, mut text) = (PWSTR::null(), PWSTR::null());
+        let _ = page.Title(&mut sender);
+        let _ = page.Body(&mut text);
+        (take_pwstr(sender), take_pwstr(text))
+    });
+    let shown = banner(
+        service,
+        (title, body),
+        preview
+            .as_ref()
+            .map(|(sender, text)| (sender.as_str(), text.as_str())),
+    );
     let mut silent = false.into();
     let _ = unsafe { page.IsSilent(&mut silent) };
-    let audio = if silent.as_bool() {
-        r#"<audio silent="true"/>"#
-    } else {
-        ""
-    };
-    xml.LoadXml(&HSTRING::from(format!(
-        r#"<toast><visual><binding template="ToastGeneric"><text>{title}</text><text>{body}</text></binding></visual>{audio}</toast>"#,
+    let icon = app.state::<Icons>().service(service);
+    let xml = XmlDocument::new()?;
+    xml.LoadXml(&HSTRING::from(toast_xml(
+        service,
+        &shown,
+        icon.as_deref(),
+        silent.as_bool(),
     )))?;
     let toast = ToastNotification::CreateToastNotification(&xml)?;
     let id = NEXT_TOAST.fetch_add(1, Ordering::Relaxed);
