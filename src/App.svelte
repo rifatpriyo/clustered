@@ -28,7 +28,7 @@
   );
   let pendingOverlay = $state<{ overlay: Overlay; open: boolean } | null>(null);
   let opening = $state<Service | null>(null);
-  // An error shown above the content area, with the action that failed so it can be retried.
+  // An error shown above the page, with the action that failed so it can be retried.
   let error = $state<{ message: string; retry?: () => void } | null>(null);
 
   function fail(message: string, retry?: () => void) {
@@ -131,7 +131,7 @@
   async function activate(service: Service) {
     const bounds = content?.getBounds();
     if (!bounds) {
-      fail(`The content area is unavailable, so ${service.name} could not open.`, () => void activate(service));
+      fail(`Could not open ${service.name}.`, () => void activate(service));
       return;
     }
 
@@ -162,7 +162,7 @@
     const name = overlay === 'settings' ? 'Settings' : 'Downloads';
     const bounds = content?.getBounds();
     if (!bounds) {
-      fail(`The content area is unavailable, so ${name} could not ${open ? 'open' : 'close'}.`, () => void showOverlay(overlay, open));
+      fail(`Could not ${open ? 'open' : 'close'} ${name}.`, () => void showOverlay(overlay, open));
       return;
     }
 

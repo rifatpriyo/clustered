@@ -3,6 +3,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { onMount, untrack } from 'svelte';
   import { APP_NAME, TAGLINE } from '$lib/brand';
+  import { Button } from '$lib/components/ui/button';
   import { Label } from '$lib/components/ui/label';
   import { Switch } from '$lib/components/ui/switch';
   import { SaveQueue } from '$lib/saveQueue';
@@ -24,6 +25,10 @@
   let tray = $state<TraySettings>();
   let trayError = $state('');
   let preloadError = $state('');
+  // Settings stays mounted, so each group loads once; a failed load offers Try again.
+  let alertLoadFailed = $state(false);
+  let previewLoadFailed = $state(false);
+  let trayLoadFailed = $state(false);
   let startup = $state<StartupRegistration>();
   let version = $state('');
 
@@ -33,25 +38,44 @@
   let unconfigurable = $derived(services.filter((service) => !service.supportsPreferences).map((service) => service.name));
 
   onMount(() => {
+    loadAlerts();
+    loadPreviews();
+    loadTray();
+    void getVersion().then((value) => (version = value)).catch(() => {});
+  });
+
+  function loadAlerts() {
+    alertLoadFailed = false;
+    loadingAlerts = true;
     void invoke<AlertSettings>('desktop_alerts').then((settings) => {
       alerts = settings;
-    }).catch(() => {
-      alertError = 'Could not load desktop alert settings.';
-    }).finally(() => {
       loadingAlerts = false;
+    }).catch(() => {
+      alertLoadFailed = true;
     });
+  }
+
+  function loadPreviews() {
+    previewLoadFailed = false;
     void invoke<boolean>('alert_previews').then((value) => {
       previews = value;
     }).catch(() => {
-      previewError = 'Could not load the message preview setting.';
+      previewLoadFailed = true;
     });
+  }
+
+  function loadTray() {
+    trayLoadFailed = false;
     void invoke<TraySettings>('tray_settings').then((settings) => {
       tray = settings;
     }).catch(() => {
-      trayError = 'Could not load the window setting.';
+      trayLoadFailed = true;
     });
-    void getVersion().then((value) => (version = value)).catch(() => {});
-  });
+  }
+
+  function openStartupSettings() {
+    void invoke('open_startup_settings').catch(console.error);
+  }
 
   $effect(() => {
     if (!open) return;
@@ -174,6 +198,13 @@
   }
 </script>
 
+{#snippet retry(message: string, load: () => void)}
+  <div class="message-row">
+    <p class="message error" role="alert">{message}</p>
+    <Button variant="ghost" size="sm" onclick={load}>Try again</Button>
+  </div>
+{/snippet}
+
 {#if open}
   <div class="pane">
     <div class="pane-inner">
@@ -220,11 +251,17 @@
               disabled={startup?.enabled == null} />
           </div>
         </div>
+        {#if trayLoadFailed}
+          {@render retry('Could not load the window setting.', loadTray)}
+        {/if}
         {#if trayError}
           <p class="message error" role="alert">{trayError}</p>
         {/if}
         {#if startupChangeFailed}
-          <p class="message error" role="alert">Could not change startup registration.</p>
+          <div class="message-row">
+            <p class="message error" role="alert">Could not change startup registration.</p>
+            <Button variant="ghost" size="sm" onclick={openStartupSettings}>Open Startup apps</Button>
+          </div>
         {:else if startup?.error}
           <p class="message error" role="alert">{startup.error}</p>
         {/if}
@@ -266,6 +303,9 @@
         {#if preloadError}
           <p class="message error" role="alert">{preloadError}</p>
         {/if}
+        {#if alertLoadFailed}
+          {@render retry('Could not load desktop alert settings.', loadAlerts)}
+        {/if}
         {#if alertError}
           <p class="message error" role="alert">{alertError}</p>
         {/if}
@@ -284,6 +324,9 @@
               disabled={previews === undefined} />
           </div>
         </div>
+        {#if previewLoadFailed}
+          {@render retry('Could not load the message preview setting.', loadPreviews)}
+        {/if}
         {#if previewError}
           <p class="message error" role="alert">{previewError}</p>
         {/if}
@@ -357,6 +400,14 @@
     text-wrap: pretty;
   }
   .message { margin-top: 8px; }
+  .message-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 4px;
+  }
+  .message-row .message { margin-top: 0; }
   .error { color: var(--destructive); }
 
   .group {
