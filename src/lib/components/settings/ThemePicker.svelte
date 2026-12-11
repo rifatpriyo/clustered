@@ -28,7 +28,7 @@
             <ThemePreview theme={option.id} />
           {/if}
           {#if checked}
-            <span class="check"><CheckIcon size={14} strokeWidth={3} /></span>
+            <span class="check"><CheckIcon size={14} strokeWidth={2} /></span>
           {/if}
         </span>
         <span class="name">{option.name}</span>
@@ -90,7 +90,8 @@
     margin-bottom: 6px;
     overflow: hidden;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 4px);
+    /* Concentric with the card: its 12 px corners less the 8 px padding. */
+    border-radius: calc(var(--radius) - 8px);
   }
   .split {
     display: grid;
@@ -115,13 +116,13 @@
   .name { font-weight: 600; }
   .description {
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: var(--text-caption);
     line-height: 1.35;
   }
   .error {
     margin: 8px 0 0;
     color: var(--destructive);
-    font-size: 13px;
+    font-size: var(--text-secondary);
   }
 
   @media (prefers-reduced-motion: reduce) {

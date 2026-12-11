@@ -22,6 +22,17 @@ export function fileIcon(fileName: string) {
   return KINDS.find(([, extensions]) => extensions.includes(extension))?.[0] ?? FileIcon;
 }
 
+/**
+ * Splits a file name at its last dot, so a long name can be cut in the middle
+ * of its stem and still show its extension. A name with no dot, a dot only at
+ * the start (".env") or a dot only at the end has no extension.
+ */
+export function splitFileName(name: string): { stem: string; extension: string } {
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot === name.length - 1) return { stem: name, extension: '' };
+  return { stem: name.slice(0, dot), extension: name.slice(dot) };
+}
+
 export type DayGroup = 'Today' | 'Yesterday' | 'Earlier';
 
 /** Groups newest-first downloads by the day they finished, or started if still saving. */

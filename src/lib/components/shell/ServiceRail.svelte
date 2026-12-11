@@ -289,7 +289,7 @@
     background: var(--primary);
     box-shadow: 0 0 0 2px var(--rail);
     color: var(--primary-foreground);
-    font-size: 11px;
+    font-size: var(--text-badge);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 18px;

@@ -184,7 +184,7 @@
           <h2 id="appearance-heading">Appearance</h2>
           <p>Colours for the rail, panes and window caption. Service pages keep their own look.</p>
         </header>
-        <div class="group glass">
+        <div class="group appearance">
           <ThemePicker labelledby="appearance-heading" />
         </div>
       </section>
@@ -318,6 +318,8 @@
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
+    /* Space for the scrollbar is kept, so content never jumps sideways when it appears. */
+    scrollbar-gutter: stable;
     background: var(--background);
     container-type: inline-size;
   }
@@ -329,24 +331,30 @@
   h1 {
     margin: 0 0 28px;
     font-family: var(--font-display);
-    font-size: 30px;
+    font-size: var(--text-title);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
+    text-wrap: balance;
   }
   h1:focus { outline: none; }
   section + section { margin-top: 32px; }
   header { margin-bottom: 10px; }
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--text-heading);
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   header p, .text p, .message, .about p {
     margin: 2px 0 0;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-secondary);
+  }
+  header p, .text p {
+    max-width: 65ch;
+    text-wrap: pretty;
   }
   .message { margin-top: 8px; }
   .error { color: var(--destructive); }
@@ -357,20 +365,7 @@
     background: var(--card);
   }
 
-  /* Local glass: one translucent surface over Settings' own background, never over a service. */
-  .glass {
-    padding: 12px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent);
-  }
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass {
-      background: color-mix(in srgb, color-mix(in srgb, var(--card) 94%, var(--primary)) 86%, transparent);
-      backdrop-filter: blur(16px) saturate(1.15);
-    }
-  }
-  @media (prefers-reduced-transparency: reduce) {
-    .glass { background: var(--card); backdrop-filter: none; }
-  }
+  .appearance { padding: 12px; }
 
   .row {
     display: flex;
@@ -382,7 +377,7 @@
   }
   .row + .row, .service-row + .service-row { border-top: 1px solid var(--border); }
   .text { min-width: 0; }
-  .text :global(label) { font-size: 14px; font-weight: 500; }
+  .text :global(label) { font-size: var(--text-body); font-weight: 500; }
 
   .service-row {
     display: grid;
@@ -397,7 +392,7 @@
     border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
     background: var(--accent);
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: var(--text-caption);
     font-weight: 600;
   }
   .columns span:not(:first-child) { text-align: center; }
@@ -430,7 +425,7 @@
     margin: 0;
     color: var(--foreground);
     font-family: var(--font-display);
-    font-size: 20px;
+    font-size: var(--text-wordmark);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
@@ -446,11 +441,10 @@
     .service-row { grid-template-columns: minmax(0, 1fr); padding-block: 12px; }
     .service-name { font-weight: 600; }
     .service-option { justify-content: space-between; padding-inline-start: 30px; }
-    .option-label { display: inline; color: var(--muted-foreground); font-size: 13px; }
+    .option-label { display: inline; color: var(--muted-foreground); font-size: var(--text-secondary); }
   }
 
   @media (forced-colors: active) {
-    .glass { background: Canvas; backdrop-filter: none; box-shadow: none; }
     .group { border-color: CanvasText; }
   }
 </style>

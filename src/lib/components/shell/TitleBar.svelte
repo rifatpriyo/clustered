@@ -91,9 +91,9 @@
     color: var(--caption-text);
     transition: color var(--duration-fast) ease;
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: var(--text-body);
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   .divider {
     flex: none;
@@ -105,7 +105,7 @@
   .pane {
     overflow: hidden;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: var(--text-secondary);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

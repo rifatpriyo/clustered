@@ -3,6 +3,7 @@
   import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
   import XIcon from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
+  import FileName from '$lib/components/downloads/FileName.svelte';
   import type { Download } from '$lib/shell';
   import { windowActive } from '$lib/windowActive.svelte';
 
@@ -51,10 +52,10 @@
     <div class="content">
       {#if item.state === 'failed'}
         <CircleAlertIcon class="icon failed" size={18} strokeWidth={1.75} aria-hidden="true" />
-        <p>Download failed: <strong title={item.fileName}>{item.fileName}</strong></p>
+        <p><span class="lead">Download failed:</span> <strong><FileName name={item.fileName} /></strong></p>
       {:else}
         <CircleCheckIcon class="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
-        <p>Downloaded <strong title={item.fileName}>{item.fileName}</strong></p>
+        <p><span class="lead">Downloaded</span> <strong><FileName name={item.fileName} /></strong></p>
       {/if}
       <div class="actions">
         <Button size="sm" class="rounded-full" onclick={() => act(item)}>{actionLabel}</Button>
@@ -85,15 +86,17 @@
   }
   .content :global(.icon) { flex: none; color: var(--primary); }
   .content :global(.icon.failed) { color: var(--destructive); }
+  /* The lead stays whole; the file name gives way, keeping its extension. */
   p {
+    display: flex;
     flex: 1;
+    gap: 0.3em;
     min-width: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
-  strong { font-weight: 600; }
+  .lead { flex: none; }
+  strong { display: flex; min-width: 0; font-weight: 600; }
   .actions { display: flex; flex: none; align-items: center; gap: 4px; }
 
   @keyframes toast-in {

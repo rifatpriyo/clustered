@@ -53,13 +53,17 @@
   h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 24px;
+    font-size: var(--text-display);
     font-weight: 600;
     letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   p {
-    margin: 6px 0 24px;
+    max-width: 65ch;
+    margin: 6px auto 24px;
     color: var(--muted-foreground);
+    text-wrap: pretty;
   }
   .grid {
     display: grid;
@@ -97,7 +101,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--text-secondary);
   }
 
   @media (prefers-reduced-motion: reduce) {

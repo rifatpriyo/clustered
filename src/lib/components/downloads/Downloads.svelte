@@ -18,6 +18,7 @@
   import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Download, type Service } from '$lib/shell';
   import { fileIcon, fullTime, groupByDay, relativeTime } from './downloadInfo';
+  import FileName from './FileName.svelte';
 
   let { open, downloads, services }: { open: boolean; downloads: Download[]; services: Service[] } = $props();
   let heading: HTMLHeadingElement | undefined = $state();
@@ -101,11 +102,11 @@
                 <li>
                   <Item.Root class="row" data-state={item.state}>
                     <Item.Media class="file-icon">
-                      <Icon size={20} aria-hidden="true" />
+                      <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
                     </Item.Media>
                     <Item.Content class="min-w-0">
                       <Item.Title class="w-full">
-                        <span class="name" title={item.path}>{item.fileName}</span>
+                        <FileName class="name" name={item.fileName} title={item.path} />
                       </Item.Title>
                       <Item.Description class="meta">
                         <img src={serviceIcon(item.serviceId)} alt="" width="14" height="14" />
@@ -171,10 +172,10 @@
         <Empty.Root class="empty">
           <Empty.Header>
             <Empty.Media variant="icon">
-              <DownloadIcon aria-hidden="true" />
+              <DownloadIcon strokeWidth={1.75} aria-hidden="true" />
             </Empty.Media>
             <Empty.Title>No downloads yet</Empty.Title>
-            <Empty.Description>
+            <Empty.Description class="empty-help">
               Files you download from your services appear here and are saved to your Downloads folder.
             </Empty.Description>
           </Empty.Header>
@@ -190,6 +191,8 @@
     inset: 0;
     overflow: auto;
     scrollbar-width: thin;
+    /* Space for the scrollbar is kept, so rows never jump sideways when it appears. */
+    scrollbar-gutter: stable;
     background: var(--background);
     container-type: inline-size;
   }
@@ -208,22 +211,24 @@
   h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 30px;
+    font-size: var(--text-title);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.2;
+    text-wrap: balance;
   }
   h1:focus { outline: none; }
-  .count { margin: 2px 0 0; color: var(--muted-foreground); font-size: 13px; }
+  .count { margin: 2px 0 0; color: var(--muted-foreground); font-size: var(--text-secondary); }
 
   section + section { margin-top: 24px; }
+  /* Sentence case, like every other label in Oriole. */
   h2 {
     margin: 0 0 8px;
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: var(--text-secondary);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    line-height: 1.2;
+    text-wrap: balance;
   }
   .group {
     margin: 0;
@@ -243,12 +248,9 @@
   }
   .group :global(.file-icon) { color: var(--muted-foreground); }
   .group :global(.row[data-state='failed'] .file-icon) { color: var(--destructive); }
-  .name {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 14px;
+  .group :global(.name) {
+    display: flex;
+    font-size: var(--text-body);
     font-weight: 600;
   }
   .group :global(.meta) {
@@ -256,7 +258,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 6px;
-    font-size: 12.5px;
+    font-size: var(--text-caption);
   }
   .group :global(.meta img) { flex: none; width: 14px; height: 14px; }
   .status { display: inline-flex; align-items: center; gap: 4px; }
@@ -265,8 +267,12 @@
   .group :global(.actions) { flex: none; gap: 4px; }
 
   .menu-text { display: grid; }
-  .menu-text small { color: var(--muted-foreground); font-size: 12px; }
+  .menu-text small { color: var(--muted-foreground); font-size: var(--text-caption); }
 
+  .pane-inner :global(.empty-help) {
+    max-width: 65ch;
+    text-wrap: pretty;
+  }
   .pane-inner :global(.empty) {
     margin-top: 24px;
     border: 1px dashed var(--border);
