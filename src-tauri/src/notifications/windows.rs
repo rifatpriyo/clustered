@@ -55,7 +55,7 @@ static NEXT_TOAST: AtomicU64 = AtomicU64::new(1);
 
 pub(super) fn register_identity(app: &AppHandle) {
     let id = &app.config().identifier;
-    let display_name = app.config().product_name.as_deref().unwrap_or("Messaging");
+    let display_name = crate::brand::name(app);
     // The installer also supplies this AUMID on its Start menu shortcut.
     // Register the display name for unpackaged developer runs under the same app identity.
     let user = RegKey::predef(HKEY_CURRENT_USER);

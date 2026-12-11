@@ -9,13 +9,13 @@
 
 <div class="notice" role="alert">
   <div class="content">
-    <CircleAlertIcon class="icon" size={18} aria-hidden="true" />
+    <CircleAlertIcon class="icon" size={18} strokeWidth={1.75} aria-hidden="true" />
     <p>{message}</p>
     <div class="actions">
       {#if retry}
-        <Button variant="outline" size="sm" onclick={retry}>Retry</Button>
+        <Button variant="outline" size="sm" class="rounded-full" onclick={retry}>Retry</Button>
       {/if}
-      <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onclick={dismiss}>
+      <Button variant="ghost" size="icon-sm" class="rounded-full" aria-label="Dismiss" onclick={dismiss}>
         <XIcon aria-hidden="true" />
       </Button>
     </div>

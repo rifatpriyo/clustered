@@ -15,7 +15,7 @@ use tauri::{
 
 use crate::{notifications, services::Service, settings, webviews};
 
-const TRAY_ID: &str = "messaging";
+const TRAY_ID: &str = "oriole";
 const SETTINGS_FILE: &str = "window-settings.json";
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -64,17 +64,19 @@ pub fn setup(app: &App) -> bool {
 }
 
 fn create_tray(app: &App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show-window", "Show window", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let name = crate::brand::name(app);
+    let show = MenuItem::with_id(
+        app,
+        "show-window",
+        format!("Open {name}"),
+        true,
+        None::<&str>,
+    )?;
+    let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit_item])?;
-    let icon =
-        app.default_window_icon()
-            .ok_or(tauri::Error::InvalidIcon(std::io::Error::other(
-                "The app icon is unavailable.",
-            )))?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon.clone())
-        .tooltip(app.config().product_name.as_deref().unwrap_or("Messaging"))
+        .icon(tray_icon(app)?)
+        .tooltip(name)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -96,6 +98,28 @@ fn create_tray(app: &App) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
+}
+
+/// The tray draws at the small icon size (16 px at 100 %, 24 at 150 %), where
+/// the icon file has a tuned layer. Shrinking the large window icon would
+/// lose it, so load the small layer from the exe directly.
+fn tray_icon(app: &App) -> tauri::Result<tauri::image::Image<'static>> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
+        let size = match unsafe { GetSystemMetrics(SM_CXSMICON) } {
+            size if size > 0 => size.unsigned_abs(),
+            _ => 16,
+        };
+        if let Ok(icon) = tauri::image::Image::from_app_icon_resource(size) {
+            return Ok(icon);
+        }
+    }
+    app.default_window_icon()
+        .map(|icon| icon.clone().to_owned())
+        .ok_or(tauri::Error::InvalidIcon(std::io::Error::other(
+            "The app icon is unavailable.",
+        )))
 }
 
 #[tauri::command]

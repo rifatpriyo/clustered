@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { APP_NAME } from '$lib/brand';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
@@ -88,7 +89,15 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-<nav class="rail" aria-label="Messaging navigation">
+{#snippet ring()}
+  <!-- The icon's bubble: a thick ring with round caps, travelling around the tile. -->
+  <svg class="ring" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    <circle class="track" cx="20" cy="20" r="18" vector-effect="non-scaling-stroke" />
+    <circle class="arc" cx="20" cy="20" r="18" pathLength="100" stroke-dasharray="28 72" vector-effect="non-scaling-stroke" />
+  </svg>
+{/snippet}
+
+<nav class="rail" aria-label="{APP_NAME} navigation">
   <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
@@ -105,6 +114,7 @@
         onclick={() => { dismissTooltip(); select(service); }}
       >
         <img src={serviceIcon(service.id)} alt="" draggable="false" />
+        {#if opening === service.id}{@render ring()}{/if}
         {#if badge}
           {@const text = badgeText(badge)}
           <span class="badge" class:dot={!text} aria-hidden="true">{text}</span>
@@ -129,7 +139,8 @@
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleDownloads(); }}
   >
-    <DownloadIcon size={21} strokeWidth={1.8} aria-hidden="true" />
+    <DownloadIcon size={22} strokeWidth={1.75} aria-hidden="true" />
+    {#if activeDownloads > 0}{@render ring()}{/if}
     {#if activeDownloads}
       <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
     {/if}
@@ -147,7 +158,7 @@
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleSettings(); }}
   >
-    <SettingsIcon size={21} strokeWidth={1.8} aria-hidden="true" />
+    <SettingsIcon size={22} strokeWidth={1.75} aria-hidden="true" />
   </button>
 </nav>
 
@@ -211,7 +222,7 @@
     content: '';
     position: absolute;
     z-index: var(--z-marker);
-    inset-block: 11px;
+    inset-block: 12px;
     left: calc((var(--rail-width) - var(--tile-size)) / -2);
     width: 3px;
     border-radius: 0 2px 2px 0;
@@ -224,20 +235,27 @@
     pointer-events: none;
   }
 
-  /* Opening and saving: a circular ring that travels around the icon. Static under reduced motion. */
+  /* Opening and saving: a round-capped ring that travels around the icon. Static under reduced motion. */
   .tile[aria-busy='true'] { cursor: progress; }
-  .tile[aria-busy='true']::after,
-  .tile.saving::after {
-    content: '';
+  .ring {
     position: absolute;
     inset: 3px;
-    border: 2px solid color-mix(in srgb, var(--primary) 18%, transparent);
-    border-top-color: var(--primary);
-    border-radius: 50%;
+    width: calc(100% - 6px);
+    height: calc(100% - 6px);
+    overflow: visible;
+    fill: none;
+    stroke-width: var(--ring-stroke);
     animation: orbit 0.9s linear infinite;
     pointer-events: none;
   }
-  .tile.saving::after { inset: 6px; animation-duration: 1.4s; }
+  .saving .ring {
+    inset: 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
+    animation-duration: 1.4s;
+  }
+  .ring .track { stroke: color-mix(in srgb, var(--primary) 18%, transparent); }
+  .ring .arc { stroke: var(--primary); stroke-linecap: round; }
   @keyframes orbit { to { transform: rotate(360deg); } }
 
   .badge {
@@ -248,7 +266,7 @@
     min-width: 18px;
     height: 18px;
     padding-inline: 4px;
-    border-radius: 9px;
+    border-radius: 999px;
     background: var(--primary);
     box-shadow: 0 0 0 2px var(--rail);
     color: var(--primary-foreground);
@@ -270,11 +288,8 @@
   @media (prefers-reduced-motion: reduce) {
     .tile { transition: background-color var(--duration-fast) linear, border-color var(--duration-fast) linear; }
     .tile:active { transform: none; }
-    .tile[aria-busy='true']::after,
-    .tile.saving::after {
-      animation: none;
-      border-color: color-mix(in srgb, var(--primary) 55%, transparent);
-    }
+    .ring { animation: none; }
+    .ring .track { stroke: color-mix(in srgb, var(--primary) 55%, transparent); }
   }
 
   @media (forced-colors: active) {
@@ -283,7 +298,7 @@
     .tile[aria-current='true'] { border-color: Highlight; }
     .tile[aria-current='true']::before,
     .badge { background: Highlight; color: HighlightText; forced-color-adjust: none; }
-    .tile[aria-busy='true']::after,
-    .tile.saving::after { border-color: Highlight; }
+    .ring { forced-color-adjust: none; }
+    .ring .track, .ring .arc { stroke: Highlight; }
   }
 </style>

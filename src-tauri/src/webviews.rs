@@ -216,7 +216,7 @@ async fn set_overlay(
 }
 
 fn set_caption(shell: &Webview, pane: Option<&str>) {
-    let title = pane.map_or_else(|| "Messaging".into(), |pane| format!("Messaging · {pane}"));
+    let title = crate::brand::caption(crate::brand::name(shell), pane);
     if let Err(error) = shell.window().set_title(&title) {
         eprintln!("Could not update the window title. {error}");
     }

@@ -45,7 +45,8 @@ impl Previews {
 /// toast images from files.
 pub struct Icons(Option<PathBuf>);
 
-const APP_ICON: &[u8] = include_bytes!("../../icons/messaging.png");
+const APP_ICON: &[u8] = include_bytes!("../../icons/oriole.png");
+const APP_ICON_FILE: &str = "oriole.png";
 
 fn service_icon(service: Service) -> &'static [u8] {
     match service {
@@ -67,7 +68,7 @@ fn icon_name(service: Service) -> String {
 
 fn write_icons(directory: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(directory)?;
-    let mut files = vec![("messaging.png".to_owned(), APP_ICON)];
+    let mut files = vec![(APP_ICON_FILE.to_owned(), APP_ICON)];
     files.extend(Service::ALL.map(|service| (icon_name(service), service_icon(service))));
     for (name, bytes) in files {
         let path = directory.join(name);
@@ -82,7 +83,7 @@ impl Icons {
     fn app(&self) -> Option<PathBuf> {
         self.0
             .as_ref()
-            .map(|directory| directory.join("messaging.png"))
+            .map(|directory| directory.join(APP_ICON_FILE))
     }
 
     fn service(&self, service: Service) -> Option<PathBuf> {
@@ -533,7 +534,7 @@ mod tests {
             let bytes = std::fs::read(icons.join(icon_name(service))).unwrap();
             assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
         }
-        assert!(icons.join("messaging.png").exists());
+        assert!(icons.join("oriole.png").exists());
     }
 
     #[test]

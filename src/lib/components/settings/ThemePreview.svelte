@@ -39,7 +39,7 @@
     position: relative;
     width: 12px;
     height: 12px;
-    border-radius: 3px;
+    border-radius: 4px;
     background: var(--muted);
   }
   .tile.selected {
@@ -63,7 +63,7 @@
     margin: 8px;
     padding: 8px;
     border: 1px solid var(--border);
-    border-radius: 5px;
+    border-radius: 6px;
     background: var(--card);
   }
   .line {
@@ -80,7 +80,7 @@
     width: 34px;
     height: 9px;
     margin-top: auto;
-    border-radius: 3px;
+    border-radius: 999px;
     background: var(--primary);
   }
 

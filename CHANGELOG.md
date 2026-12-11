@@ -1,9 +1,10 @@
 # Changelog
 
-Every notable change to Messaging, newest first. Dates are in `YYYY-MM-DD` form.
+Every notable change to Oriole (called Messaging before v0.4.0), newest first. Dates are in `YYYY-MM-DD` form.
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [v0.4.0](#v040) | 2026-12-11 | Messaging is now Oriole: new name, icon and default theme, with your data carried over |
 | [v0.3.3](#v033) | 2026-12-11 | Desktop notifications arrive, with logos, sounds and optional previews |
 | [v0.3.2](#v032) | 2026-12-10 | Unread badges for Discord, Gmail work and school accounts, and Slack |
 | [v0.3.1](#v031) | 2026-12-10 | Attachments download when clicked · five themes and a redesigned shell |
@@ -11,6 +12,57 @@ Every notable change to Messaging, newest first. Dates are in `YYYY-MM-DD` form.
 | [v0.2.1](#v021) | 2026-12-06 | External links open in the default browser |
 | [v0.2.0](#v020) | 2026-12-06 | New shell and Settings pane · Messenger and Gmail |
 | [v0.1.0](#v010) | 2026-12-06 | The first eight-service build |
+
+---
+
+## v0.4.0
+
+**2026-12-11** · Messaging is now **Oriole**. Same eight services, new name, new icon and a calmer default look. Your sign-ins come with you.
+
+### 🐦 A new name and icon
+
+Oriole is a songbird. The icon is a soft ivory bird perched on a round chat bubble, which doubles as the letter O, on a warm charcoal tile.
+
+| Where | What changed |
+| --- | --- |
+| **Windows** | The title bar, taskbar, Alt+Tab, Start menu, Apps & features, tray and notification header all say **Oriole** and show the new icon. Sizes of 32 px and below use a tuned version with a bigger glyph. |
+| **Tray** | The tray icon uses that small version at the size Windows draws it, so it stays crisp at 100 % and at higher scaling. The menu reads **Open Oriole** and **Quit Oriole**. |
+| **Installer** | `Oriole_0.4.0_x64-setup.exe`, with its own icon, header and sidebar. The app installs to `%LOCALAPPDATA%\Oriole` and the program is now `oriole.exe`. |
+| **Title bar** | Oriole draws its own title bar: the mark, **Oriole** and the open service or pane on the left, and minimise, maximise and close on the right. Drag it to move the window and double-click it to maximise. Snapping by dragging to a screen edge or with Win+Z still works; the snap layouts flyout that appears over the maximise button is the one thing the native bar had that this one doesn't. |
+| **Inside the app** | The mark also appears above **Welcome to Oriole** on the start screen and in Settings → About. Service logos are unchanged. |
+
+### 🎨 The Oriole theme, and a softer shell
+
+| Area | What changed |
+| --- | --- |
+| **Oriole theme** | Warm charcoal and soft ivory, taken from the icon, with ivory as the only accent. It is the new default, and **Match Windows** now uses it in dark mode (Paper in light mode). If you chose a theme before, you keep it. |
+| **Wider rail** | The rail is 72 px wide with 48 px tiles and slightly larger icons. |
+| **Corners and rings** | Softer 12 px corners, fully round badges and buttons in the download strip, and round-capped rings while a service opens or files save, echoing the icon's bubble. |
+| **Detail** | Lighter 1.75 px line icons, Segoe UI Variable Display for headings, and a soft neutral shadow on menus. Six theme cards in Settings, three across when the window is wide. |
+
+### 📦 Your data moves with you
+
+Nothing to do by hand. The first time Oriole opens, it moves Messaging's settings and every service's sign-in into Oriole's own folders, and removes what Messaging registered with Windows.
+
+| Step | What happens |
+| --- | --- |
+| **Install** | The installer offers to remove Messaging. It runs Messaging's uninstaller without its delete-app-data option, so sign-ins and settings stay on disk. |
+| **First launch** | `%APPDATA%\app.desktop-messaging` and `%LOCALAPPDATA%\app.desktop-messaging` are renamed to the `app.oriole` folders. They are moved in one step, never copied, so a profile can't be half moved. Your theme, switches and Downloads list come along. |
+| **Messaging still open** | If a folder can't be moved, usually because Messaging is still running, Oriole explains how to quit Messaging and closes without creating anything. The next launch tries again. |
+| **Start at sign-in** | If Messaging started with Windows, Oriole does now, and Windows' Startup apps lists Oriole only. A startup entry you turned off in Task Manager stays off. |
+| **Leftovers** | Messaging's notification identity and banner icon are removed. |
+
+### 🔧 Other changes
+
+- The link and download trace is switched on with `ORIOLE_DEBUG_LINKS=1`. `MESSAGING_DEBUG_LINKS=1` still works in this release.
+- Windows Settings → System → Notifications lists **Oriole**.
+
+### ✅ Tests
+
+- Folder move: moved, both present, nothing to move, and a failed move that leaves the old folder untouched.
+- Startup hand-over: carried over, turned off in Task Manager, left alone outside an installed build, and a failure that keeps Messaging's entry.
+- The Oriole theme as the default and as Match Windows' dark choice, its contrast pairs and its title bar colours.
+- The app name matches `productName`, and a scan fails on any leftover use of the old name outside the migration code.
 
 ---
 
