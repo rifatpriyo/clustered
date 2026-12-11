@@ -78,7 +78,7 @@
     gap: 10px;
     min-height: 44px;
     padding: 6px 8px 6px 16px;
-    animation: toast-in var(--duration) var(--motion-ease);
+    animation: toast-in var(--duration) var(--ease-out);
   }
   .content :global(.icon) { flex: none; color: var(--primary); }
   .content :global(.icon.failed) { color: var(--destructive); }

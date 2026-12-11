@@ -18,7 +18,11 @@
 	--pane-width: 720px;
 	--duration-fast: 120ms;
 	--duration: 160ms;
-	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--duration-theme: 200ms;
+	/* Enter, exit and press. Nothing starts slowly while people watch. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	/* Moving from one place on screen to another. */
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 	--ring-stroke: 2.25px;
 	--z-badge: 1;
@@ -274,6 +278,6 @@
 		--tw-exit-translate-y: 0;
 	}
 	[data-slot='button']:active {
-		translate: none;
+		scale: none;
 	}
 }

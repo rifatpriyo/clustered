@@ -200,13 +200,15 @@
     border-radius: var(--radius);
     background: transparent;
     color: var(--muted-foreground);
-    cursor: pointer;
+    cursor: default;
     transition:
-      background-color var(--duration-fast) var(--motion-ease),
-      border-color var(--duration-fast) var(--motion-ease),
-      transform var(--duration-fast) var(--motion-ease);
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
-  .tile:hover { background: var(--accent); color: var(--foreground); }
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover { background: var(--accent); color: var(--foreground); }
+  }
   .tile:active { transform: scale(0.97); }
   .tile:focus-visible {
     outline: 2px solid var(--ring);

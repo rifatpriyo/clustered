@@ -64,10 +64,17 @@
     color: var(--foreground);
     font: inherit;
     text-align: start;
-    cursor: pointer;
-    transition: border-color var(--duration-fast) var(--motion-ease), background-color var(--duration-fast) var(--motion-ease);
+    cursor: default;
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
-  :global(.picker .option:hover) { background: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    :global(.picker .option:hover) { background: var(--accent); }
+  }
+  /* Large cards press more subtly than tiles. */
+  :global(.picker .option:active) { transform: scale(0.98); }
   :global(.picker .option[data-state='checked']) {
     border-color: var(--primary);
     box-shadow: inset 0 0 0 1px var(--primary);
@@ -117,6 +124,9 @@
     font-size: 13px;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    :global(.picker .option:active) { transform: none; }
+  }
   @media (forced-colors: active) {
     :global(.picker .option[data-state='checked']) { border: 2px solid Highlight; }
     .check { background: Highlight; color: HighlightText; }

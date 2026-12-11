@@ -110,11 +110,17 @@
     /* Windows' own caption glyphs, installed with Windows; nothing is downloaded. */
     font: 10px 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
     cursor: default;
-    transition: background-color var(--duration-fast) var(--motion-ease);
+    /* Colour only, even when pressed, as Windows' own caption buttons are. */
+    transition:
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      color var(--duration-fast) ease;
   }
-  .controls button:hover { background: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .controls button:hover { background: var(--accent); }
+    .controls .close:hover { background: #c42b1c; color: #ffffff; }
+  }
   .controls button:active { background: var(--selected); }
-  .controls .close:hover { background: #c42b1c; color: #ffffff; }
   .controls .close:active { background: #b22a1b; color: #ffffff; }
   .controls button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 

@@ -78,14 +78,16 @@
     background: var(--card);
     color: var(--foreground);
     font: inherit;
-    cursor: pointer;
+    cursor: default;
     transition:
-      background-color var(--duration-fast) var(--motion-ease),
-      border-color var(--duration-fast) var(--motion-ease),
-      transform var(--duration-fast) var(--motion-ease);
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
   .service img { width: 32px; height: 32px; object-fit: contain; }
-  .service:hover { background: var(--accent); border-color: var(--selected-border); }
+  @media (hover: hover) and (pointer: fine) {
+    .service:hover { background: var(--accent); border-color: var(--selected-border); }
+  }
   .service:active { transform: scale(0.97); }
   .service span {
     max-width: 100%;
