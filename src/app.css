@@ -221,6 +221,14 @@
 	}
 }
 
+/* Switching between Paper and a dark theme crossfades the shell. Opacity only,
+   so it stays under reduced motion and spares people a sudden flash. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: var(--duration-theme);
+	animation-timing-function: ease;
+}
+
 /* Menus float over the shell only. A soft, neutral shadow: no colour, no glow. */
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'] {

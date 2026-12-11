@@ -30,13 +30,58 @@ export function resolveTheme(choice: ThemeChoice, windowsDark: boolean): ThemeId
   return windowsDark ? 'oriole' : 'paper';
 }
 
-function applyTheme(theme: ThemeId) {
-  document.documentElement.dataset.theme = theme;
+/** Paper is the only light theme. */
+export function isLight(theme: string | undefined) {
+  return theme === 'paper';
+}
+
+/** Only a change between light and dark crossfades. Dark to dark is instant. */
+export function flipsBrightness(from: string | undefined, to: ThemeId) {
+  return from !== undefined && from !== to && isLight(from) !== isLight(to);
+}
+
+type ViewTransitionLike = { skipTransition(): void; finished: Promise<void> };
+type ViewTransitionDocument = Document & { startViewTransition?: (update: () => void) => ViewTransitionLike };
+
+// The theme the page should end on. A transition's update callback can run
+// after a newer change, so it always writes the latest target.
+let target: ThemeId | undefined;
+let running: ViewTransitionLike | undefined;
+
+function writeTheme() {
+  if (!target) return;
+  document.documentElement.dataset.theme = target;
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    localStorage.setItem(STORAGE_KEY, target);
   } catch {
     // The cache only prevents a flash at start-up.
   }
+}
+
+/**
+ * Applies a theme. With `crossfade`, a change between light and dark fades over
+ * --duration-theme, so the window never jumps in brightness. A change that
+ * arrives mid-fade ends the fade and applies at once.
+ */
+function applyTheme(theme: ThemeId, crossfade = false) {
+  const from = document.documentElement.dataset.theme;
+  target = theme;
+  if (running) {
+    running.skipTransition();
+    running = undefined;
+    writeTheme();
+    return;
+  }
+  const doc = document as ViewTransitionDocument;
+  if (!crossfade || !flipsBrightness(from, theme) || typeof doc.startViewTransition !== 'function') {
+    writeTheme();
+    return;
+  }
+  const transition = doc.startViewTransition(writeTheme);
+  running = transition;
+  void transition.finished.catch(() => {}).finally(() => {
+    if (running === transition) running = undefined;
+  });
 }
 
 /** Applies the last resolved theme before the shell mounts. Rust stays the source of truth. */
@@ -72,7 +117,7 @@ class ThemeState {
     this.windowsDark = media.matches;
     const onChange = (event: MediaQueryListEvent) => {
       this.windowsDark = event.matches;
-      applyTheme(this.resolved);
+      applyTheme(this.resolved, true);
       // Recolour the native caption, which Rust resolves from the registry.
       if (this.choice === 'system') this.#persist('system');
     };
@@ -99,7 +144,7 @@ class ThemeState {
   set(choice: ThemeChoice) {
     this.choice = choice;
     this.error = '';
-    applyTheme(this.resolved);
+    applyTheme(this.resolved, true);
     this.#persist(choice);
   }
 

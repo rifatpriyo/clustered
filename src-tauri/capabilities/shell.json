@@ -27,6 +27,8 @@
     "allow-clear-finished-downloads",
     "allow-appearance-settings",
     "allow-set-theme",
+    "allow-is-window-active",
+    "allow-open-startup-settings",
     "core:app:allow-version",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",

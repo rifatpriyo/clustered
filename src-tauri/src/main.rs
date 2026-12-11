@@ -90,6 +90,8 @@ fn main() {
             desktop::set_preload_chat,
             startup::startup_registration,
             startup::set_startup_registration,
+            startup::open_startup_settings,
+            focus::is_window_active,
             downloads::list_downloads,
             downloads::open_download,
             downloads::reveal_download,

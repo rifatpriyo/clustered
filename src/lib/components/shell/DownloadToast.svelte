@@ -4,6 +4,7 @@
   import XIcon from '@lucide/svelte/icons/x';
   import { Button } from '$lib/components/ui/button';
   import type { Download } from '$lib/shell';
+  import { windowActive } from '$lib/windowActive.svelte';
 
   const LIFETIME = 8000;
 
@@ -11,7 +12,9 @@
 
   let actionLabel = $derived(item.state === 'failed' ? 'Show downloads' : item.opensInFolder ? 'Show in folder' : 'Open');
 
-  // The 8 s countdown pauses while the strip is hovered or has focus.
+  // A success leaves after 8 s. The countdown pauses while the strip is hovered
+  // or has focus, and while Oriole is not the active window. A failure stays
+  // until it is dismissed or acted on.
   let hovered = $state(false);
   let focused = $state(false);
   let remaining = LIFETIME;
@@ -23,7 +26,7 @@
       shownId = item.id;
       remaining = LIFETIME;
     }
-    if (hovered || focused) return;
+    if (item.state === 'failed' || hovered || focused || !windowActive.current) return;
     const started = Date.now();
     const timer = setTimeout(dismiss, remaining);
     return () => {

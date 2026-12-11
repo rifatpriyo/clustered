@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { APP_NAME } from '$lib/brand';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
+  import { windowActive } from '$lib/windowActive.svelte';
 
   let { pane }: { pane: string | null } = $props();
 
@@ -28,7 +29,7 @@
   });
 </script>
 
-<header class="titlebar" data-tauri-drag-region="deep">
+<header class="titlebar" data-tauri-drag-region="deep" data-active={windowActive.current}>
   <div class="brand">
     <OrioleMark size={20} class="mark" />
     <span class="name">{APP_NAME}</span>
@@ -66,6 +67,13 @@
     border-bottom: 1px solid var(--border);
     user-select: none;
     -webkit-user-select: none;
+    --caption-text: var(--foreground);
+    --caption-mark: var(--primary);
+  }
+  /* In the background the caption dims, as Windows' own captions do. */
+  .titlebar[data-active='false'] {
+    --caption-text: var(--muted-foreground);
+    --caption-mark: var(--muted-foreground);
   }
   .brand {
     display: flex;
@@ -75,9 +83,13 @@
     /* Centres the mark over the rail below it. */
     padding-inline-start: calc((var(--rail-width) - 13px) / 2);
   }
-  .brand :global(.mark) { color: var(--primary); }
+  .brand :global(.mark) {
+    color: var(--caption-mark);
+    transition: color var(--duration-fast) ease;
+  }
   .name {
-    color: var(--foreground);
+    color: var(--caption-text);
+    transition: color var(--duration-fast) ease;
     font-family: var(--font-display);
     font-size: 14px;
     font-weight: 600;
@@ -106,7 +118,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--foreground);
+    color: var(--caption-text);
     /* Windows' own caption glyphs, installed with Windows; nothing is downloaded. */
     font: 10px 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
     cursor: default;

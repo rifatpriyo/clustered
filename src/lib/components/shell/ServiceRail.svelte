@@ -2,9 +2,11 @@
   import { invoke } from '@tauri-apps/api/core';
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { fade } from 'svelte/transition';
   import { APP_NAME } from '$lib/brand';
   import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
+  import { tooltipDelay } from '$lib/tooltipDelay';
 
   let {
     services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
@@ -35,6 +37,12 @@
   let hovered: TooltipAnchor | undefined;
   let focused: TooltipAnchor | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  let showing = false;
+  let hiddenAt: number | null = null;
+  // Moving between tiles crosses a small gap. Waiting this long before hiding
+  // lets the tooltip move to the next tile instead of blinking.
+  const MOVE_GRACE = 80;
 
   export function focusSettings() {
     gear.focus();
@@ -49,17 +57,38 @@
     void invoke('set_rail_tooltip', { tooltip }).catch(console.error);
   }
 
+  function show(anchor: TooltipAnchor) {
+    const rect = anchor.button.getBoundingClientRect();
+    const scrollport = anchor.button.closest('.services')?.getBoundingClientRect();
+    if (scrollport && (rect.top < scrollport.top || rect.bottom > scrollport.bottom)) {
+      hide();
+      return;
+    }
+    // Sent straight to the new position: the native popup moves rather than blinks.
+    sendTooltip({ text: anchor.text, x: rect.right + 12, y: rect.top + 12 });
+    showing = true;
+  }
+
+  /** Hides the tooltip. A reset also makes the next one wait again. */
+  function hide(reset = false) {
+    clearTimeout(timer);
+    clearTimeout(hideTimer);
+    if (showing) sendTooltip(null);
+    hiddenAt = reset ? null : showing ? Date.now() : hiddenAt;
+    showing = false;
+  }
+
   function updateTooltip() {
     clearTimeout(timer);
-    sendTooltip(null);
+    clearTimeout(hideTimer);
     const anchor = hovered ?? focused;
-    if (!anchor) return;
-    timer = setTimeout(() => {
-      const rect = anchor.button.getBoundingClientRect();
-      const scrollport = anchor.button.closest('.services')?.getBoundingClientRect();
-      if (scrollport && (rect.top < scrollport.top || rect.bottom > scrollport.bottom)) return;
-      sendTooltip({ text: anchor.text, x: rect.right + 12, y: rect.top + 12 });
-    }, hovered ? 350 : 0);
+    if (!anchor) {
+      hideTimer = setTimeout(() => hide(), MOVE_GRACE);
+      return;
+    }
+    const delay = tooltipDelay({ showing, hiddenAt }, Date.now(), !hovered);
+    if (delay === 0) show(anchor);
+    else timer = setTimeout(() => show(anchor), delay);
   }
 
   function hover(event: PointerEvent & { currentTarget: HTMLButtonElement }, text: string) {
@@ -74,10 +103,11 @@
     updateTooltip();
   }
 
+  /** Leaving the rail, scrolling, Esc, a click and window blur: hide now and wait again next time. */
   function dismissTooltip() {
     hovered = undefined;
     focused = undefined;
-    updateTooltip();
+    hide(true);
   }
 
   /** Counts keep their own text ("5", "12+", "99+"). Anything without a digit shows a dot. */
@@ -90,8 +120,8 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-<nav class="rail" aria-label="{APP_NAME} navigation">
-  <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
+<nav class="rail" aria-label="{APP_NAME} navigation" onpointerleave={() => { hovered = undefined; hide(true); if (focused) updateTooltip(); }}>
+  <div class="services" onscroll={() => { hovered = undefined; focused = undefined; hide(true); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
       <button
@@ -110,7 +140,7 @@
         {#if opening === service.id}<ProgressRing class="ring" />{/if}
         {#if badge}
           {@const text = badgeText(badge)}
-          <span class="badge" class:dot={!text} aria-hidden="true">{text}</span>
+          <span class="badge" class:dot={!text} aria-hidden="true" in:fade={{ duration: 160 }}>{text}</span>
         {/if}
       </button>
     {/each}
@@ -135,7 +165,7 @@
     <DownloadIcon size={22} strokeWidth={1.75} aria-hidden="true" />
     {#if activeDownloads > 0}<ProgressRing class="ring" />{/if}
     {#if activeDownloads}
-      <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
+      <span class="badge" aria-hidden="true" in:fade={{ duration: 160 }}>{activeDownloads > 99 ? '99+' : activeDownloads}</span>
     {/if}
   </button>
   <button
