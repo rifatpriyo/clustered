@@ -15,7 +15,7 @@
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
   import * as Empty from '$lib/components/ui/empty';
   import * as Item from '$lib/components/ui/item';
-  import { Spinner } from '$lib/components/ui/spinner';
+  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Download, type Service } from '$lib/shell';
   import { fileIcon, fullTime, groupByDay, relativeTime } from './downloadInfo';
 
@@ -112,7 +112,7 @@
                         <span>{serviceName(item)}</span>
                         <span aria-hidden="true">·</span>
                         {#if item.state === 'saving'}
-                          <span class="status"><Spinner class="size-3.5 text-primary" aria-hidden="true" /> Downloading…</span>
+                          <span class="status"><ProgressRing size={14} /> Downloading…</span>
                         {:else if item.state === 'done'}
                           <span class="status" title={fullTime(time)}>
                             <CircleCheckIcon size={14} class="text-primary" aria-hidden="true" />

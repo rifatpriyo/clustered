@@ -1,7 +1,7 @@
 <script lang="ts">
   import { APP_NAME } from '$lib/brand';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
-  import { Spinner } from '$lib/components/ui/spinner';
+  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Service } from '$lib/shell';
 
   // Shown only while no service page covers the content area.
@@ -10,7 +10,7 @@
 
 {#if opening}
   <div class="opening" role="status">
-    <Spinner class="size-5 text-primary" aria-hidden="true" />
+    <ProgressRing size={20} />
     <span>Opening {opening.name}…</span>
   </div>
 {:else}
@@ -32,12 +32,15 @@
 {/if}
 
 <style>
+  /* Appears only if opening takes longer than 200 ms, so a quick open never flashes. */
   .opening {
     display: flex;
     align-items: center;
     gap: 10px;
     color: var(--muted-foreground);
+    animation: opening-appear var(--duration-fast) ease 200ms both;
   }
+  @keyframes opening-appear { from { opacity: 0; } }
   .welcome {
     width: min(100%, 600px);
     padding: 32px 20px;

@@ -255,19 +255,11 @@
 }
 
 /* Reduced motion: no scaling, sliding or spinning. Only opacity changes remain. */
-@keyframes reduced-pulse {
-	50% {
-		opacity: 0.45;
-	}
-}
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
 	*::after {
 		transition-property: color, background-color, border-color, outline-color, opacity !important;
-	}
-	.animate-spin {
-		animation: reduced-pulse 1.6s ease-in-out infinite;
 	}
 	[data-slot='dropdown-menu-content'] {
 		--tw-enter-scale: 1;

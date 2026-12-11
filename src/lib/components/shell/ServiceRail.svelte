@@ -3,6 +3,7 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import { APP_NAME } from '$lib/brand';
+  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
@@ -89,14 +90,6 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-{#snippet ring()}
-  <!-- The icon's bubble: a thick ring with round caps, travelling around the tile. -->
-  <svg class="ring" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-    <circle class="track" cx="20" cy="20" r="18" vector-effect="non-scaling-stroke" />
-    <circle class="arc" cx="20" cy="20" r="18" pathLength="100" stroke-dasharray="28 72" vector-effect="non-scaling-stroke" />
-  </svg>
-{/snippet}
-
 <nav class="rail" aria-label="{APP_NAME} navigation">
   <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
     {#each services as service (service.id)}
@@ -114,7 +107,7 @@
         onclick={() => { dismissTooltip(); select(service); }}
       >
         <img src={serviceIcon(service.id)} alt="" draggable="false" />
-        {#if opening === service.id}{@render ring()}{/if}
+        {#if opening === service.id}<ProgressRing class="ring" />{/if}
         {#if badge}
           {@const text = badgeText(badge)}
           <span class="badge" class:dot={!text} aria-hidden="true">{text}</span>
@@ -140,7 +133,7 @@
     onclick={() => { dismissTooltip(); toggleDownloads(); }}
   >
     <DownloadIcon size={22} strokeWidth={1.75} aria-hidden="true" />
-    {#if activeDownloads > 0}{@render ring()}{/if}
+    {#if activeDownloads > 0}<ProgressRing class="ring" />{/if}
     {#if activeDownloads}
       <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
     {/if}
@@ -237,28 +230,22 @@
     pointer-events: none;
   }
 
-  /* Opening and saving: a round-capped ring that travels around the icon. Static under reduced motion. */
+  /* Opening and saving: Oriole's progress ring around the icon. */
   .tile[aria-busy='true'] { cursor: progress; }
-  .ring {
+  .tile :global(.ring) {
     position: absolute;
     inset: 3px;
     width: calc(100% - 6px);
     height: calc(100% - 6px);
-    overflow: visible;
-    fill: none;
-    stroke-width: var(--ring-stroke);
-    animation: orbit 0.9s linear infinite;
-    pointer-events: none;
   }
-  .saving .ring {
+  .saving :global(.ring) {
     inset: 6px;
     width: calc(100% - 12px);
     height: calc(100% - 12px);
-    animation-duration: 1.4s;
   }
-  .ring .track { stroke: color-mix(in srgb, var(--primary) 18%, transparent); }
-  .ring .arc { stroke: var(--primary); stroke-linecap: round; }
-  @keyframes orbit { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .saving :global(.ring) { animation-duration: 1.4s, var(--duration-fast); }
+  }
 
   .badge {
     position: absolute;
@@ -290,8 +277,6 @@
   @media (prefers-reduced-motion: reduce) {
     .tile { transition: background-color var(--duration-fast) linear, border-color var(--duration-fast) linear; }
     .tile:active { transform: none; }
-    .ring { animation: none; }
-    .ring .track { stroke: color-mix(in srgb, var(--primary) 55%, transparent); }
   }
 
   @media (forced-colors: active) {
@@ -300,7 +285,5 @@
     .tile[aria-current='true'] { border-color: Highlight; }
     .tile[aria-current='true']::before,
     .badge { background: Highlight; color: HighlightText; forced-color-adjust: none; }
-    .ring { forced-color-adjust: none; }
-    .ring .track, .ring .arc { stroke: Highlight; }
   }
 </style>
