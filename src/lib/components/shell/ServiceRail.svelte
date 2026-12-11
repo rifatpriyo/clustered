@@ -3,7 +3,6 @@
   import DownloadIcon from '@lucide/svelte/icons/download';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import { APP_NAME } from '$lib/brand';
-  import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
 
   let {
@@ -99,9 +98,6 @@
 {/snippet}
 
 <nav class="rail" aria-label="{APP_NAME} navigation">
-  <div class="brand" aria-hidden="true">
-    <OrioleMark size={22} />
-  </div>
   <div class="services" onscroll={() => { hovered = undefined; updateTooltip(); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
@@ -143,7 +139,7 @@
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleDownloads(); }}
   >
-    <DownloadIcon size={21} strokeWidth={1.75} aria-hidden="true" />
+    <DownloadIcon size={22} strokeWidth={1.75} aria-hidden="true" />
     {#if activeDownloads > 0}{@render ring()}{/if}
     {#if activeDownloads}
       <span class="badge" aria-hidden="true">{activeDownloads > 99 ? '99+' : activeDownloads}</span>
@@ -162,7 +158,7 @@
     onblur={() => { focused = undefined; updateTooltip(); }}
     onclick={() => { dismissTooltip(); toggleSettings(); }}
   >
-    <SettingsIcon size={21} strokeWidth={1.75} aria-hidden="true" />
+    <SettingsIcon size={22} strokeWidth={1.75} aria-hidden="true" />
   </button>
 </nav>
 
@@ -176,22 +172,6 @@
     padding-block: 8px;
     background: var(--rail);
     box-shadow: inset -1px 0 var(--border);
-  }
-
-  /* The mark, quietly, in a band above the services. Decorative only. */
-  .brand {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: var(--tile-size);
-    height: var(--rail-mark-band);
-    margin-top: -8px;
-    border-bottom: 1px solid var(--border);
-    color: var(--muted-foreground);
-  }
-  /* Short windows give the band's room back to the services. */
-  @media (max-height: 599px) {
-    .brand { display: none; }
   }
 
   .services {
@@ -242,7 +222,7 @@
     content: '';
     position: absolute;
     z-index: var(--z-marker);
-    inset-block: 11px;
+    inset-block: 12px;
     left: calc((var(--rail-width) - var(--tile-size)) / -2);
     width: 3px;
     border-radius: 0 2px 2px 0;
@@ -320,6 +300,5 @@
     .badge { background: Highlight; color: HighlightText; forced-color-adjust: none; }
     .ring { forced-color-adjust: none; }
     .ring .track, .ring .arc { stroke: Highlight; }
-    .brand { color: CanvasText; }
   }
 </style>

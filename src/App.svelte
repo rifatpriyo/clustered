@@ -7,6 +7,7 @@
   import ErrorNotice from '$lib/components/shell/ErrorNotice.svelte';
   import Downloads from '$lib/components/downloads/Downloads.svelte';
   import ServiceRail from '$lib/components/shell/ServiceRail.svelte';
+  import TitleBar from '$lib/components/shell/TitleBar.svelte';
   import Welcome from '$lib/components/shell/Welcome.svelte';
   import Settings from '$lib/components/settings/Settings.svelte';
   import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
@@ -19,6 +20,12 @@
   let rail: ServiceRail | undefined = $state();
   let services = $state<Service[]>([]);
   let selection = $state<Selection>({ active: null, settingsOpen: false, downloadsOpen: false, error: null });
+  // What the title bar names after "Oriole", as the Windows caption does.
+  let titlePane = $derived(
+    selection.settingsOpen ? 'Settings'
+      : selection.downloadsOpen ? 'Downloads'
+      : (services.find((service) => service.id === selection.active)?.name ?? null),
+  );
   let pendingOverlay = $state<{ overlay: Overlay; open: boolean } | null>(null);
   let opening = $state<Service | null>(null);
   // An error shown above the content area, with the action that failed so it can be retried.
@@ -198,6 +205,8 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
+<div class="window">
+<TitleBar pane={titlePane} />
 <div class="shell">
   <ServiceRail
     bind:this={rail}
@@ -230,12 +239,18 @@
     </ContentArea>
   </div>
 </div>
+</div>
 
 <style>
+  .window {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+  }
   .shell {
     display: grid;
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
-    height: 100vh;
+    min-height: 0;
   }
   .workspace {
     display: grid;

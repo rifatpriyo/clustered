@@ -84,6 +84,7 @@ Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
 | | |
 | --- | --- |
 | 🐦 **The name** | Oriole, everywhere Windows shows it: title bar, taskbar, Start menu, tray, notifications and Apps & features. |
+| 🪟 **Its own title bar** | The mark, the name and the open service sit at the top left, above a slightly wider rail. |
 | 🪶 **The icon** | A soft ivory bird on a round chat bubble, on a warm charcoal tile, with a tuned version for small sizes such as the tray. |
 | 🎨 **The Oriole theme** | Warm charcoal and soft ivory, taken from the icon. It is the new default and Match Windows' dark choice. A theme you already chose is kept. |
 | 📦 **Your data comes along** | On first launch Oriole moves Messaging's sign-ins, settings, theme and Downloads list into its own folders, in one step and without copying. If Messaging is still running, Oriole asks you to quit it first. |
@@ -92,7 +93,7 @@ See the [changelog](CHANGELOG.md#v040) for the details.
 
 ## 🎨 Themes
 
-Pick a theme under **Settings → Appearance**. It applies instantly, recolours the native Windows title bar, is remembered between launches and loads before the window appears, so there is never a flash of the wrong colours. Switching never reloads a service.
+Pick a theme under **Settings → Appearance**. It applies instantly, recolours the title bar, is remembered between launches and loads before the window appears, so there is never a flash of the wrong colours. Switching never reloads a service.
 
 <table>
   <tr>

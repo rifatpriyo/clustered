@@ -9,10 +9,11 @@
    Non-colour tokens. Layout, motion and stacking live here and nowhere else.
    --------------------------------------------------------------------------- */
 :root {
-	--rail-width: 64px;
-	--tile-size: 44px;
-	--rail-icon: 26px;
-	--rail-glyph: 21px;
+	--rail-width: 72px;
+	--tile-size: 48px;
+	--rail-icon: 28px;
+	--rail-glyph: 22px;
+	--titlebar-height: 40px;
 	--radius: 12px;
 	--pane-width: 720px;
 	--duration-fast: 120ms;
@@ -20,7 +21,6 @@
 	--motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 	--ring-stroke: 2.25px;
-	--rail-mark-band: 48px;
 	--z-badge: 1;
 	--z-marker: 2;
 }

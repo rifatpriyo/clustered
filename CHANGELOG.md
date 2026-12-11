@@ -28,13 +28,15 @@ Oriole is a songbird. The icon is a soft ivory bird perched on a round chat bubb
 | **Windows** | The title bar, taskbar, Alt+Tab, Start menu, Apps & features, tray and notification header all say **Oriole** and show the new icon. Sizes of 32 px and below use a tuned version with a bigger glyph. |
 | **Tray** | The tray icon uses that small version at the size Windows draws it, so it stays crisp at 100 % and at higher scaling. The menu reads **Open Oriole** and **Quit Oriole**. |
 | **Installer** | `Oriole_0.4.0_x64-setup.exe`, with its own icon, header and sidebar. The app installs to `%LOCALAPPDATA%\Oriole` and the program is now `oriole.exe`. |
-| **Inside the app** | The mark appears above **Welcome to Oriole** on the start screen, quietly at the top of the rail, and in Settings → About. Service logos are unchanged. |
+| **Title bar** | Oriole draws its own title bar: the mark, **Oriole** and the open service or pane on the left, and minimise, maximise and close on the right. Drag it to move the window and double-click it to maximise. Snapping by dragging to a screen edge or with Win+Z still works; the snap layouts flyout that appears over the maximise button is the one thing the native bar had that this one doesn't. |
+| **Inside the app** | The mark also appears above **Welcome to Oriole** on the start screen and in Settings → About. Service logos are unchanged. |
 
 ### 🎨 The Oriole theme, and a softer shell
 
 | Area | What changed |
 | --- | --- |
 | **Oriole theme** | Warm charcoal and soft ivory, taken from the icon, with ivory as the only accent. It is the new default, and **Match Windows** now uses it in dark mode (Paper in light mode). If you chose a theme before, you keep it. |
+| **Wider rail** | The rail is 72 px wide with 48 px tiles and slightly larger icons. |
 | **Corners and rings** | Softer 12 px corners, fully round badges and buttons in the download strip, and round-capped rings while a service opens or files save, echoing the icon's bubble. |
 | **Detail** | Lighter 1.75 px line icons, Segoe UI Variable Display for headings, and a soft neutral shadow on menus. Six theme cards in Settings, three across when the window is wide. |
 
