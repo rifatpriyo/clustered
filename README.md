@@ -7,7 +7,7 @@
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#v040"><img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-e4dcd0?style=flat-square&labelColor=2b2622"></a>
+  <a href="CHANGELOG.md#v041"><img alt="Version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-e4dcd0?style=flat-square&labelColor=2b2622"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -77,19 +77,18 @@ Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
   </tr>
 </table>
 
-## ✨ What's new in v0.4.0
+## ✨ What's new in v0.4.1
 
-**Messaging is now Oriole.** Same eight services, with a new name, a new icon and a calmer look.
+**A calmer, steadier Oriole.** No new features to learn: the same app, with motion, wording and small details tidied up.
 
 | | |
 | --- | --- |
-| 🐦 **The name** | Oriole, everywhere Windows shows it: title bar, taskbar, Start menu, tray, notifications and Apps & features. |
-| 🪟 **Its own title bar** | The mark, the name and the open service sit at the top left, above a slightly wider rail. |
-| 🪶 **The icon** | A soft ivory bird on a round chat bubble, on a warm charcoal tile, with a tuned version for small sizes such as the tray. |
-| 🎨 **The Oriole theme** | Warm charcoal and soft ivory, taken from the icon. It is the new default and Match Windows' dark choice. A theme you already chose is kept. |
-| 📦 **Your data comes along** | On first launch Oriole moves Messaging's sign-ins, settings, theme and Downloads list into its own folders, in one step and without copying. If Messaging is still running, Oriole asks you to quit it first. |
+| ⭕ **One loading ring** | The ring from the icon's chat bubble is now the only loading indicator. It appears only if loading takes longer than a moment, so quick opens never flash. |
+| 🖱️ **Every click counts** | Settings switches change the moment you click them, even while another one is saving. A failed save puts back only that switch. |
+| 🪟 **Feels like Windows** | The title bar dims when Oriole is in the background, buttons show the normal arrow pointer, and switching between Paper and a dark theme crossfades instead of flashing. |
+| 📄 **Readable details** | Long file names keep their extension, small muted text is easier to read in Oriole and Paper, and errors say what failed in plain words, with **Try again** where it helps. |
 
-See the [changelog](CHANGELOG.md#v040) for the details.
+See the [changelog](CHANGELOG.md#v041) for the details, and [`docs/DESIGN.md`](docs/DESIGN.md) for the design rules behind them.
 
 ## 🎨 Themes
 
@@ -170,7 +169,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 pnpm tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.0_x64-setup.exe`. Install that build to use the Windows startup switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x64-setup.exe`. Install that build to use the Windows startup switch.
 
 <details>
 <summary><strong>Project map</strong></summary>
@@ -231,7 +230,7 @@ Google may block sign-in in embedded browsers, and some schools disable it. Gmai
 
 <br>
 
-Windows startup registration only works in the installed build. Build and install `Oriole_0.4.0_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
+Windows startup registration only works in the installed build. Build and install `Oriole_0.4.1_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
 
 </details>
 
@@ -247,6 +246,25 @@ Oriole moves Messaging's folders the first time it opens, and it can't while Mes
 ## 📜 Release history
 
 The [changelog](CHANGELOG.md) has every release in full, including the original v0.1 milestones. Versions before v0.4.0 were released as Messaging.
+
+<details>
+<summary><strong>v0.4.0</strong> · Messaging is now Oriole</summary>
+
+<br>
+
+**Messaging is now Oriole.** Same eight services, with a new name, a new icon and a calmer look.
+
+| | |
+| --- | --- |
+| 🐦 **The name** | Oriole, everywhere Windows shows it: title bar, taskbar, Start menu, tray, notifications and Apps & features. |
+| 🪟 **Its own title bar** | The mark, the name and the open service sit at the top left, above a slightly wider rail. |
+| 🪶 **The icon** | A soft ivory bird on a round chat bubble, on a warm charcoal tile, with a tuned version for small sizes such as the tray. |
+| 🎨 **The Oriole theme** | Warm charcoal and soft ivory, taken from the icon. It is the new default and Match Windows' dark choice. A theme you already chose is kept. |
+| 📦 **Your data comes along** | On first launch Oriole moves Messaging's sign-ins, settings, theme and Downloads list into its own folders, in one step and without copying. If Messaging is still running, Oriole asks you to quit it first. |
+
+See the [changelog](CHANGELOG.md#v040) for the details.
+
+</details>
 
 <details>
 <summary><strong>v0.3.3</strong> · Desktop notifications that arrive (released as Messaging)</summary>

@@ -4,7 +4,7 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 
 | Version | Date | Highlights |
 | --- | --- | --- |
-| [Unreleased](#unreleased) | | Design polish: calmer motion, one loading ring, switches that never drop a click |
+| [v0.4.1](#v041) | 2026-12-12 | Design polish: calmer motion, one loading ring, switches that never drop a click |
 | [v0.4.0](#v040) | 2026-12-11 | Messaging is now Oriole: new name, icon and default theme, with your data carried over |
 | [v0.3.3](#v033) | 2026-12-11 | Desktop notifications arrive, with logos, sounds and optional previews |
 | [v0.3.2](#v032) | 2026-12-10 | Unread badges for Discord, Gmail work and school accounts, and Slack |
@@ -16,9 +16,9 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 
 ---
 
-## Unreleased
+## v0.4.1
 
-Design polish. Nothing new to learn: Oriole just feels steadier.
+**2026-12-12** · Design polish. Nothing new to learn: Oriole just feels steadier.
 
 ### ✨ What you'll notice
 
