@@ -34,7 +34,7 @@
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
     "publisher": "Oriole",
-    "copyright": "Copyright (c) 2026 Rifat Sadeq Priyo. Includes code from Cloister, copyright (c) 2026 Muntahi Safwan.",
+    "copyright": "Copyright (c) 2026 Rifat Sadeq Priyo",
     "shortDescription": "Eight messaging, mail and classroom services in one calm Windows app.",
     "homepage": "https://github.com/rifatpriyo/clustered",
     "windows": {

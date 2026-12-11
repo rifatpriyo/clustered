@@ -291,7 +291,6 @@
           </div>
           <p>{TAGLINE}</p>
           <p>Formerly Messaging.</p>
-          <p>Includes code from Cloister by Muntahi Safwan, under the MIT License.</p>
         </div>
       </section>
     </div>

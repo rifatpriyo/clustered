@@ -375,4 +375,4 @@ See the [v0.1 milestones in the changelog](CHANGELOG.md#v010) and the [v0.1 READ
 
 ## 📄 License
 
-Oriole includes code from Cloister by Muntahi Safwan under the MIT License. See [LICENSE-CLOISTER](LICENSE-CLOISTER) for the full notice. Service names and icons belong to their respective owners and are used only to identify each service.
+Oriole includes code under the MIT License. See [LICENSE-CLOISTER](LICENSE-CLOISTER) for the full notice. Service names and icons belong to their respective owners and are used only to identify each service.
