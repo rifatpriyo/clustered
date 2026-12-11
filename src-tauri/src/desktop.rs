@@ -207,10 +207,15 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         WindowEvent::Destroyed => {
             begin_shutdown(app);
         }
+        WindowEvent::Focused(focused) => {
+            if !focused {
+                crate::chrome::dismiss_tooltip(window);
+            }
+            crate::focus::sync_all(app);
+        }
         WindowEvent::Moved(_)
         | WindowEvent::Resized(_)
-        | WindowEvent::ScaleFactorChanged { .. }
-        | WindowEvent::Focused(false) => crate::chrome::dismiss_tooltip(window),
+        | WindowEvent::ScaleFactorChanged { .. } => crate::chrome::dismiss_tooltip(window),
         _ => {}
     }
 }
