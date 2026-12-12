@@ -1,6 +1,6 @@
 # Changelog
 
-Every notable change to Oriole (called Messaging before v0.4.0), newest first. Dates are in `YYYY-MM-DD` form.
+Every notable change to oriole (called Messaging before v0.4.0), newest first. Dates are in `YYYY-MM-DD` form.
 
 | Version | Date | Highlights |
 | --- | --- | --- |

@@ -41,8 +41,8 @@ use windows_sys::Win32::{
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
 use super::{
-    banner, click_callback, leaves_unread, open_service, route, toast_xml, trusted_origin, Alerts, Icons,
-    Previews, Service,
+    banner, click_callback, leaves_unread, open_service, route, toast_xml, trusted_origin, Alerts,
+    Icons, Previews, Service,
 };
 
 // WebView2 interfaces belong to the window's STA. WinRT callbacks only post an

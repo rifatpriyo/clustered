@@ -63,7 +63,7 @@ function Render($name, $width, $height, $body) {
 $sized = { param($height) $mark -replace 'width="16" height="24"', "width=`"$([math]::Round($height * 88 / 132))`" height=`"$height`"" }
 
 Render 'header' 150 57 (& $sized 40)
-Render 'sidebar' 164 314 ((& $sized 84) + '<div class="word">Oriole</div>')
+Render 'sidebar' 164 314 ((& $sized 84) + '<div class="word">oriole</div>')
 
 Remove-Item -Recurse -Force $work
 Get-ChildItem $out -Filter *.bmp | ForEach-Object { "{0}  {1} bytes" -f $_.Name, $_.Length }

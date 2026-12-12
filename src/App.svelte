@@ -21,7 +21,7 @@
   let rail: ServiceRail | undefined = $state();
   let services = $state<Service[]>([]);
   let selection = $state<Selection>({ active: null, settingsOpen: false, downloadsOpen: false, error: null });
-  // What the title bar names after "Oriole", as the Windows caption does.
+  // What the title bar names after "oriole", as the Windows caption does.
   let titlePane = $derived(
     selection.settingsOpen ? 'Settings'
       : selection.downloadsOpen ? 'Downloads'

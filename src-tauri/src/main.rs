@@ -107,7 +107,7 @@ fn main() {
             appearance::set_rail_position
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build Oriole")
+        .expect("failed to build oriole")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 desktop::exit(app);
