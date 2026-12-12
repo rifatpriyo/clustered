@@ -7,7 +7,7 @@
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#unreleased"><img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-e4dcd0?style=flat-square&labelColor=2b2622"></a>
+  <a href="CHANGELOG.md#v050"><img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-e4dcd0?style=flat-square&labelColor=2b2622"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <a href="#-whats-new-in-v041">What's new</a> ·
+  <a href="#-whats-new-in-v050">What's new</a> ·
   <a href="#-themes">Themes</a> ·
   <a href="#-using-oriole">Using oriole</a> ·
   <a href="#-build-on-windows">Build</a> ·
@@ -77,18 +77,19 @@ oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
   </tr>
 </table>
 
-## ✨ What's new in v0.4.1
+## ✨ What's new in v0.5.0
 
-**A calmer, steadier oriole.** No new features to learn: the same app, with motion, wording and small details tidied up.
+**Know what's waiting, and update in place.**
 
 | | |
 | --- | --- |
-| ⭕ **One loading ring** | The ring from the icon's chat bubble is now the only loading indicator. It appears only if loading takes longer than a moment, so quick opens never flash. |
-| 🖱️ **Every click counts** | Settings switches change the moment you click them, even while another one is saving. A failed save puts back only that switch. |
-| 🪟 **Feels like Windows** | The title bar dims when oriole is in the background, buttons show the normal arrow pointer, and switching between Paper and a dark theme crossfades instead of flashing. |
-| 📄 **Readable details** | Long file names keep their extension, small muted text is easier to read in oriole and Paper, and errors say what failed in plain words, with **Try again** where it helps. |
+| 🟠 **Unread dot** | A small amber dot on the taskbar and tray icons tells you a service has something new. You can turn it off in Settings. |
+| ⬆️ **Check for updates** | Find, verify and install a new version from **Settings → About** or the tray menu. This starts with 0.5.0, so install this version by hand once. |
+| 📐 **A sidebar that moves** | Put it on the left, top, right or bottom under **Settings → Appearance**. |
+| 🎨 **Icons that fill with colour** | A service's icon fills with its colour the first time it opens, and bounces once under the pointer. |
+| 🔡 **oriole, in lowercase** | The name is now written the same way everywhere. Your sign-ins, settings and theme stay as they were. |
 
-See the [changelog](CHANGELOG.md#v041) for the details, and [`docs/DESIGN.md`](docs/DESIGN.md) for the design rules behind them.
+See the [changelog](CHANGELOG.md#v050) for the details.
 
 ## 🎨 Themes
 
@@ -285,6 +286,24 @@ oriole moves Messaging's folders the first time it opens, and it can't while Mes
 ## 📜 Release history
 
 The [changelog](CHANGELOG.md) has every release in full, including the original v0.1 milestones. Versions before v0.4.0 were released as Messaging.
+
+<details>
+<summary><strong>v0.4.1</strong> · Design polish</summary>
+
+<br>
+
+**A calmer, steadier oriole.** No new features to learn: the same app, with motion, wording and small details tidied up.
+
+| | |
+| --- | --- |
+| ⭕ **One loading ring** | The ring from the icon's chat bubble is now the only loading indicator. It appears only if loading takes longer than a moment, so quick opens never flash. |
+| 🖱️ **Every click counts** | Settings switches change the moment you click them, even while another one is saving. A failed save puts back only that switch. |
+| 🪟 **Feels like Windows** | The title bar dims when oriole is in the background, buttons show the normal arrow pointer, and switching between Paper and a dark theme crossfades instead of flashing. |
+| 📄 **Readable details** | Long file names keep their extension, small muted text is easier to read in oriole and Paper, and errors say what failed in plain words, with **Try again** where it helps. |
+
+See the [changelog](CHANGELOG.md#v041) for the details, and [`docs/DESIGN.md`](docs/DESIGN.md) for the design rules behind them.
+
+</details>
 
 <details>
 <summary><strong>v0.4.0</strong> · Messaging is now Oriole</summary>

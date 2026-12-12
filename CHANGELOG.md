@@ -4,6 +4,7 @@ Every notable change to oriole (called Messaging before v0.4.0), newest first. D
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [v0.5.0](#v050) | 2026-12-12 | Unread dot on the taskbar, updates from inside the app, a movable sidebar and colour-fill loading |
 | [v0.4.1](#v041) | 2026-12-12 | Design polish: calmer motion, one loading ring, switches that never drop a click |
 | [v0.4.0](#v040) | 2026-12-11 | Messaging is now Oriole: new name, icon and default theme, with your data carried over |
 | [v0.3.3](#v033) | 2026-12-11 | Desktop notifications arrive, with logos, sounds and optional previews |
@@ -16,7 +17,9 @@ Every notable change to oriole (called Messaging before v0.4.0), newest first. D
 
 ---
 
-## Unreleased
+## v0.5.0
+
+**2026-12-12** · See what is unread from the taskbar, put the sidebar where you like it, and update from inside the app.
 
 ### ✨ What you'll notice
 
