@@ -75,6 +75,7 @@ fn main() {
         .on_window_event(desktop::window_event)
         .invoke_handler(tauri::generate_handler![
             webviews::shell_state,
+            webviews::is_service_loaded,
             webviews::activate_service,
             webviews::set_settings_open,
             webviews::set_downloads_open,

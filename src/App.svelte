@@ -28,6 +28,9 @@
   );
   let pendingOverlay = $state<{ overlay: Overlay; open: boolean } | null>(null);
   let opening = $state<Service | null>(null);
+  // The service whose icon is filling with colour. Set only for a first load, and
+  // cleared once both the fill and the load are done.
+  let filling = $state<ServiceId | null>(null);
   // An error shown above the page, with the action that failed so it can be retried.
   let error = $state<{ message: string; retry?: () => void } | null>(null);
 
@@ -138,7 +141,13 @@
     const requestId = nextRequest();
     pendingOverlay = null;
     opening = service;
+    // A second click on the same service keeps its fill going.
+    if (filling !== service.id) filling = null;
     error = null;
+    // If this can't be answered, open the service without the fill.
+    const loaded = await invoke<boolean>('is_service_loaded', { serviceId: service.id }).catch(() => true);
+    if (requestId !== latestRequest) return;
+    if (!loaded) filling = service.id;
     try {
       const result = await invoke<Selection>('activate_service', {
         serviceId: service.id,
@@ -147,10 +156,14 @@
       });
       if (requestId === latestRequest) {
         selection = result;
-        if (result.error) fail(result.error, () => void activate(service));
+        if (result.error) {
+          filling = null;
+          fail(result.error, () => void activate(service));
+        }
       }
     } catch (cause) {
       if (requestId === latestRequest) {
+        filling = null;
         fail(cause instanceof Error ? cause.message : String(cause), () => void activate(service));
       }
     } finally {
@@ -168,6 +181,7 @@
 
     const requestId = nextRequest();
     opening = null;
+    filling = null;
     pendingOverlay = { overlay, open };
     error = null;
     const command = overlay === 'settings' ? 'set_settings_open' : 'set_downloads_open';
@@ -213,11 +227,13 @@
     {services}
     active={selection.active}
     opening={opening?.id ?? null}
+    {filling}
     {unread}
     settingsOpen={selection.settingsOpen}
     downloadsOpen={selection.downloadsOpen}
     {activeDownloads}
     select={activate}
+    filled={(id) => { if (filling === id) filling = null; }}
     toggleSettings={() => showOverlay('settings', !overlayOpen('settings'))}
     toggleDownloads={() => showOverlay('downloads', !overlayOpen('downloads'))}
   />
@@ -234,7 +250,7 @@
       <Settings open={selection.settingsOpen} {services} />
       <Downloads open={selection.downloadsOpen} {downloads} {services} />
       {#if !selection.settingsOpen && !selection.downloadsOpen && !selection.active}
-        <Welcome {services} {opening} select={activate} />
+        <Welcome {services} {opening} {filling} select={activate} />
       {/if}
     </ContentArea>
   </div>

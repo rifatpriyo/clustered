@@ -5,6 +5,7 @@
   "webviews": ["shell"],
   "permissions": [
     "allow-shell-state",
+    "allow-is-service-loaded",
     "allow-activate-service",
     "allow-set-settings-open",
     "allow-set-content-bounds",

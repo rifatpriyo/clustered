@@ -19,6 +19,8 @@
 	--duration-fast: 120ms;
 	--duration: 160ms;
 	--duration-theme: 200ms;
+	/* A service icon filling with its colour while the service first loads. */
+	--duration-fill: 1000ms;
 	/* Enter, exit and press. Nothing starts slowly while people watch. */
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	/* Moving from one place on screen to another. */

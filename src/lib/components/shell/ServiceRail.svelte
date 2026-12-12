@@ -5,21 +5,25 @@
   import { fade } from 'svelte/transition';
   import { APP_NAME } from '$lib/brand';
   import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
-  import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
+  import type { Service, ServiceId } from '$lib/shell';
   import { tooltipDelay } from '$lib/tooltipDelay';
+  import ServiceIconFill from './ServiceIconFill.svelte';
 
   let {
-    services, active, opening, unread, settingsOpen, downloadsOpen, activeDownloads,
-    select, toggleSettings, toggleDownloads,
+    services, active, opening, filling, unread, settingsOpen, downloadsOpen, activeDownloads,
+    select, filled, toggleSettings, toggleDownloads,
   }: {
     services: Service[];
     active: ServiceId | null;
     opening: ServiceId | null;
+    /** The service whose icon is filling with colour. It can outlast opening. */
+    filling: ServiceId | null;
     unread: Partial<Record<ServiceId, string | null>>;
     settingsOpen: boolean;
     downloadsOpen: boolean;
     activeDownloads: number;
     select: (service: Service) => void;
+    filled: (service: ServiceId) => void;
     toggleSettings: () => void;
     toggleDownloads: () => void;
   } = $props();
@@ -136,8 +140,13 @@
         onblur={() => { focused = undefined; updateTooltip(); }}
         onclick={() => { dismissTooltip(); select(service); }}
       >
-        <img src={serviceIcon(service.id)} alt="" draggable="false" />
-        {#if opening === service.id}<ProgressRing class="ring" />{/if}
+        <ServiceIconFill
+          service={service.id}
+          size={28}
+          filling={filling === service.id}
+          loading={opening === service.id}
+          onfilled={() => filled(service.id)}
+        />
         {#if badge}
           {@const text = badgeText(badge)}
           <span class="badge" class:dot={!text} aria-hidden="true" in:fade={{ duration: 160 }}>{text}</span>
@@ -254,21 +263,10 @@
     background: var(--primary);
   }
 
-  img {
-    width: var(--rail-icon);
-    height: var(--rail-icon);
-    pointer-events: none;
-  }
-
-  /* Opening and saving: Oriole's progress ring around the icon. */
   .tile[aria-busy='true'] { cursor: progress; }
-  .tile :global(.ring) {
-    position: absolute;
-    inset: 3px;
-    width: calc(100% - 6px);
-    height: calc(100% - 6px);
-  }
+  /* Saving files: Oriole's progress ring around the Downloads icon. */
   .saving :global(.ring) {
+    position: absolute;
     inset: 6px;
     width: calc(100% - 12px);
     height: calc(100% - 12px);

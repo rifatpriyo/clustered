@@ -1,16 +1,21 @@
 <script lang="ts">
   import { APP_NAME } from '$lib/brand';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
-  import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
-  import { serviceIcon, type Service } from '$lib/shell';
+  import { serviceIcon, type Service, type ServiceId } from '$lib/shell';
+  import ServiceIconFill from './ServiceIconFill.svelte';
 
   // Shown only while no service page covers the content area.
-  let { services, opening, select }: { services: Service[]; opening: Service | null; select: (service: Service) => void } = $props();
+  let { services, opening, filling, select }: {
+    services: Service[];
+    opening: Service | null;
+    filling: ServiceId | null;
+    select: (service: Service) => void;
+  } = $props();
 </script>
 
 {#if opening}
-  <div class="opening" role="status">
-    <ProgressRing size={20} />
+  <div class="opening" class:quiet={filling !== opening.id} role="status">
+    <ServiceIconFill service={opening.id} size={40} filling={filling === opening.id} loading />
     <span>Opening {opening.name}…</span>
   </div>
 {:else}
@@ -32,14 +37,15 @@
 {/if}
 
 <style>
-  /* Appears only if opening takes longer than 200 ms, so a quick open never flashes. */
   .opening {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     color: var(--muted-foreground);
-    animation: opening-appear var(--duration-fast) ease 200ms both;
   }
+  /* A service that is already loaded opens at once. This line appears only if
+     that takes longer than 200 ms, so a quick open never flashes. */
+  .quiet { animation: opening-appear var(--duration-fast) ease 200ms both; }
   @keyframes opening-appear { from { opacity: 0; } }
   .welcome {
     width: min(100%, 600px);
