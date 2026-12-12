@@ -1,7 +1,10 @@
 // Unread counts parsed from parenthesized page titles, and title reporting.
 // Copyright (c) 2026 Muntahi Safwan. See LICENSE-CLOISTER.
 
-use std::{collections::HashMap, sync::Mutex};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Mutex,
+};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Webview};
@@ -119,26 +122,78 @@ struct Update {
 }
 
 #[derive(Default)]
-struct Counts(HashMap<Service, Option<Count>>);
+struct Counts {
+    /// What each page's title says.
+    titles: HashMap<Service, Option<Count>>,
+    /// Services that raised a notification nobody has looked at yet. This
+    /// covers pages whose title says nothing.
+    alerted: HashSet<Service>,
+}
 
 impl Counts {
+    /// A title's count wins. A notification alone shows a dot.
+    fn badge(&self, service: Service) -> Option<String> {
+        self.titles
+            .get(&service)
+            .copied()
+            .flatten()
+            .or_else(|| self.alerted.contains(&service).then_some(Count::DOT))
+            .map(Count::badge)
+    }
+
+    /// Makes a change and returns the new badge if that changed it.
+    fn change(
+        &mut self,
+        service_id: Service,
+        change: impl FnOnce(&mut Self, Service),
+    ) -> Option<Update> {
+        let before = self.badge(service_id);
+        change(self, service_id);
+        let count = self.badge(service_id);
+        (before != count).then_some(Update { service_id, count })
+    }
+
     fn set(&mut self, service_id: Service, count: Option<Count>) -> Option<Update> {
-        if self.0.get(&service_id).copied().flatten() == count {
-            return None;
-        }
-        self.0.insert(service_id, count);
-        Some(Update {
-            service_id,
-            count: count.map(Count::badge),
+        self.change(service_id, |counts, service| {
+            counts.titles.insert(service, count);
         })
     }
 
+    fn alert(&mut self, service_id: Service) -> Option<Update> {
+        self.change(service_id, |counts, service| {
+            counts.alerted.insert(service);
+        })
+    }
+
+    /// Someone looked at the service. Its title still decides its count.
+    fn seen(&mut self, service_id: Service) -> Option<Update> {
+        self.change(service_id, |counts, service| {
+            counts.alerted.remove(&service);
+        })
+    }
+
+    fn clear(&mut self, service_id: Service) -> Option<Update> {
+        self.change(service_id, |counts, service| {
+            counts.titles.insert(service, None);
+            counts.alerted.remove(&service);
+        })
+    }
+
+    /// How many services have something unread.
+    fn unread(&self) -> usize {
+        Service::ALL
+            .into_iter()
+            .filter(|&service| self.badge(service).is_some())
+            .count()
+    }
+
     fn snapshot(&self) -> Vec<Update> {
-        self.0
-            .iter()
-            .map(|(&service_id, &count)| Update {
+        Service::ALL
+            .into_iter()
+            .filter(|service| self.titles.contains_key(service) || self.alerted.contains(service))
+            .map(|service_id| Update {
                 service_id,
-                count: count.map(Count::badge),
+                count: self.badge(service_id),
             })
             .collect()
     }
@@ -161,7 +216,7 @@ pub fn title_handler(service_id: Service) -> impl Fn(Webview, String) + Send + '
                 .and_then(|url| parse_page_title(service_id, &url, &title)),
             _ => parse_title(service_id, &title),
         };
-        update_count(webview.app_handle(), service_id, count);
+        update(webview.app_handle(), move |counts| counts.set(service_id, count));
     }
 }
 
@@ -240,7 +295,17 @@ pub fn is_teams_chat_page(url: &Url) -> bool {
 }
 
 pub fn clear(webview: &Webview, service: Service) {
-    update_count(webview.app_handle(), service, None);
+    update(webview.app_handle(), move |counts| counts.clear(service));
+}
+
+/// The service raised a notification while nobody was looking at it.
+pub fn mark_alerted(app: &AppHandle, service: Service) {
+    update(app, move |counts| counts.alert(service));
+}
+
+/// The service is on screen in the active window.
+pub fn seen(app: &AppHandle, service: Service) {
+    update(app, move |counts| counts.seen(service));
 }
 
 #[cfg(windows)]
@@ -252,7 +317,7 @@ pub fn clear_on_source_change(webview: &Webview, service: Service) {
         if let Ok(core) = platform.controller().CoreWebView2() {
             // Hash navigation and account switching can occur without a new document.
             let callback = SourceChangedEventHandler::create(Box::new(move |_, _| {
-                update_count(&app, service, None);
+                update(&app, move |counts| counts.clear(service));
                 Ok(())
             }));
             let _ = core.add_SourceChanged(&callback, &mut 0);
@@ -260,18 +325,20 @@ pub fn clear_on_source_change(webview: &Webview, service: Service) {
     });
 }
 
-fn update_count(app: &AppHandle, service: Service, count: Option<Count>) {
+/// Every change to the unread state goes through here, on the main thread, so
+/// the rail, the taskbar and the tray agree.
+fn update(app: &AppHandle, change: impl FnOnce(&mut Counts) -> Option<Update> + Send + 'static) {
     let session = app.clone();
     let _ = app.run_on_main_thread(move || {
         let app = session;
-        let update = app
-            .state::<UnreadCounts>()
-            .0
-            .lock()
-            .expect("unread counts")
-            .set(service, count);
+        let (update, unread) = {
+            let state = app.state::<UnreadCounts>();
+            let mut counts = state.0.lock().expect("unread counts");
+            (change(&mut counts), counts.unread())
+        };
         if let Some(update) = update {
             let _ = publish(&app, update);
+            crate::taskbar::set_unread(&app, unread);
         }
     });
 }
@@ -503,6 +570,43 @@ mod tests {
         ] {
             assert!(parse_title(Discord, title).is_none(), "{title}");
         }
+    }
+
+    #[test]
+    fn a_title_count_wins_over_an_alert_and_seeing_a_service_keeps_its_count() {
+        let mut counts = Counts::default();
+        assert_eq!(counts.unread(), 0);
+        let badge = |update: Option<Update>| update.unwrap().count;
+
+        // A notification alone is a dot, and a second one changes nothing.
+        assert_eq!(badge(counts.alert(Discord)).as_deref(), Some("•"));
+        assert!(counts.alert(Discord).is_none());
+        assert_eq!(counts.unread(), 1);
+        assert_eq!(counts.snapshot()[0].count.as_deref(), Some("•"));
+
+        // The title's count replaces the dot, and the dot comes back without it.
+        assert_eq!(
+            badge(report(&mut counts, Discord, "(3) Discord")).as_deref(),
+            Some("3")
+        );
+        assert_eq!(counts.unread(), 1);
+        assert_eq!(
+            badge(report(&mut counts, Discord, "Discord")).as_deref(),
+            Some("•")
+        );
+        assert_eq!(badge(counts.seen(Discord)), None);
+        assert_eq!(counts.unread(), 0);
+
+        // Looking at a service does not clear what its title still says.
+        report(&mut counts, WhatsApp, "(2) WhatsApp");
+        assert!(counts.alert(WhatsApp).is_none());
+        assert!(counts.seen(WhatsApp).is_none());
+        assert_eq!(counts.badge(WhatsApp).as_deref(), Some("2"));
+
+        // An account switch clears both.
+        counts.alert(WhatsApp);
+        assert_eq!(badge(counts.clear(WhatsApp)), None);
+        assert_eq!(counts.unread(), 0);
     }
 
     #[test]

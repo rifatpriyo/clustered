@@ -210,6 +210,13 @@ fn route(
     Some((service.spec().name, body))
 }
 
+/// Whether a notification leaves the service marked as unread until someone
+/// looks at it. Unlike `route`, this holds even if no banner is shown, unless
+/// the service is already on screen in the active window.
+fn leaves_unread(service: Service, origin: &str, enabled: bool, in_view: bool) -> bool {
+    service.supports_preferences() && enabled && !in_view && trusted_origin(service, origin)
+}
+
 /// What a banner says. Without a preview it names only the service.
 #[derive(Debug, Eq, PartialEq)]
 struct Banner {
@@ -406,6 +413,21 @@ mod tests {
             Some(("WhatsApp", "New message"))
         );
         assert_eq!(route(WhatsApp, origin, false, false, false, None), None);
+    }
+
+    #[test]
+    fn an_alert_marks_a_service_unread_unless_it_is_in_view() {
+        let origin = "https://discord.com";
+        assert!(leaves_unread(Discord, origin, true, false));
+        assert!(!leaves_unread(Discord, origin, true, true));
+        assert!(!leaves_unread(Discord, origin, false, false));
+        assert!(!leaves_unread(Discord, "https://example.test", true, false));
+        assert!(!leaves_unread(
+            Service::Classroom,
+            "https://classroom.google.com",
+            true,
+            false
+        ));
     }
 
     #[test]

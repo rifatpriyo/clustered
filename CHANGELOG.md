@@ -1,6 +1,6 @@
 # Changelog
 
-Every notable change to Oriole (called Messaging before v0.4.0), newest first. Dates are in `YYYY-MM-DD` form.
+Every notable change to oriole (called Messaging before v0.4.0), newest first. Dates are in `YYYY-MM-DD` form.
 
 | Version | Date | Highlights |
 | --- | --- | --- |
@@ -26,6 +26,9 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 | **Hover** | A service's icon gives one small bounce when the pointer reaches it, on the rail and on the start screen. With reduced motion on, it stays still. |
 | **Sidebar position** | The sidebar can sit on the left, top, right or bottom. Choose under **Settings → Appearance**. It moves at once and is remembered between launches. |
 | **Start screen** | Scrolls when the window is too short to show every service. |
+| **Unread dot** | A small amber dot appears on oriole's taskbar and tray icons while any service has something unread, and goes away once you have read it. A desktop alert from a service that shows no count now marks that service too. Turn the taskbar and tray dot off with **Show an unread dot on the taskbar icon** in Settings. The tray tooltip says how many services have something new. |
+| **The name** | oriole is now written in lowercase everywhere: title bar, taskbar, tray, notifications, installer, Start menu and Installed apps. Your sign-ins, settings and theme stay as they were. |
+| **Check for updates** | **Settings → About** and the tray menu can now check for a new version, show what changed, then download and install it. oriole closes and reopens by itself. Only updates signed with oriole's own key are installed, and oriole never checks on its own. Versions before 0.5.0 can't do this, so install 0.5.0 by hand once. |
 
 ---
 

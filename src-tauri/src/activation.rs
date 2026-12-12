@@ -48,6 +48,11 @@ impl Activation {
         }
     }
 
+    /// The service on screen. A pane hides it.
+    pub fn visible(&self) -> Option<Service> {
+        self.active.filter(|_| self.overlay.is_none())
+    }
+
     #[cfg(test)]
     fn set_settings(
         &mut self,

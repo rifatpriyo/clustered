@@ -8,8 +8,8 @@ export type ThemeId = (typeof THEMES)[number];
 export type ThemeChoice = ThemeId | 'system';
 
 export const THEME_OPTIONS: { id: ThemeChoice; name: string; description: string }[] = [
-  { id: 'system', name: 'Match Windows', description: 'Follows Windows: Oriole when dark, Paper when light' },
-  { id: 'oriole', name: 'Oriole', description: 'Warm charcoal and soft ivory, like the app icon' },
+  { id: 'system', name: 'Match Windows', description: 'Follows Windows: oriole when dark, Paper when light' },
+  { id: 'oriole', name: 'oriole', description: 'Warm charcoal and soft ivory, like the app icon' },
   { id: 'paper', name: 'Paper', description: 'Warm ivory, terracotta accent' },
   { id: 'lamplight', name: 'Lamplight', description: 'Warm graphite, amber controls, soft ivory text' },
   { id: 'graphite', name: 'Graphite', description: 'Charcoal and mint' },

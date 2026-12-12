@@ -15,6 +15,7 @@ fn main() {
             "tray_settings",
             "set_close_to_tray",
             "set_preload_chat",
+            "set_taskbar_dot",
             "startup_registration",
             "set_startup_registration",
             "set_downloads_open",
@@ -28,6 +29,8 @@ fn main() {
             "set_rail_position",
             "is_window_active",
             "open_startup_settings",
+            "check_for_update",
+            "install_update",
         ]),
     ))
     .expect("failed to build Tauri application metadata");

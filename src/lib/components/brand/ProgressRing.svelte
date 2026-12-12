@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Marks files being saved. A service that is opening uses ServiceIconFill
-  // instead. The ring is the app icon's chat bubble as a round-capped
+  // Marks files being saved and updates being checked or installed. A service
+  // that is opening uses ServiceIconFill instead. The ring is the app icon's chat bubble as a round-capped
   // arc travelling around a faint track. Decorative only: the text or
   // aria-busy beside it says what is happening.
   //

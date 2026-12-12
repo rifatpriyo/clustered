@@ -138,7 +138,7 @@ fn read_or_change(registration: &impl Registration, requested: Option<bool>) -> 
     let write_ok = requested.is_none_or(|enabled| registration.set_registered(enabled));
     let enabled = registration.registered();
     let error = if !write_ok || (enabled.is_some() && requested.is_some() && enabled != requested) {
-        Some("Could not change startup registration. Open Oriole normally from Start and check Windows Settings > Apps > Startup.")
+        Some("Could not change startup registration. Open oriole normally from Start and check Windows Settings > Apps > Startup.")
     } else if enabled.is_none() {
         Some("Could not read startup registration. Reopen Settings to retry.")
     } else {
@@ -159,7 +159,7 @@ fn registration_state(_app: &AppHandle, _requested: Option<bool>) -> Registratio
     }
     RegistrationState {
         enabled: None,
-        error: Some("Install Oriole with the Windows installer to change startup registration."),
+        error: Some("Install oriole with the Windows installer to change startup registration."),
     }
 }
 

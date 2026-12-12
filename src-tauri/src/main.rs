@@ -14,8 +14,10 @@ mod profile;
 mod services;
 mod settings;
 mod startup;
+mod taskbar;
 mod trace;
 mod unread;
+mod updates;
 mod webviews;
 
 fn main() {
@@ -42,14 +44,17 @@ fn main() {
         .manage(startup::LaunchState::new(minimized))
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
+        .manage(taskbar::Taskbar::default())
         .manage(downloads::Downloads::default())
         .manage(appearance::Appearance::default())
+        .manage(updates::Updates::default())
         .setup(move |app| {
             // Data from before the rename moves before anything creates Oriole's folders, so
             // the shell window is built here rather than from the config.
             if !migrate::run(app) {
                 std::process::exit(0);
             }
+            updates::setup(app.handle())?;
             let shell = app
                 .config()
                 .app
@@ -65,6 +70,7 @@ fn main() {
             notifications::setup(app);
             downloads::setup(app.handle());
             focus::watch(app.handle());
+            taskbar::watch(app.handle());
             let tray_available = desktop::setup(app);
             startup::ready(app.handle(), tray_available);
             if minimized && tray_available {
@@ -89,6 +95,7 @@ fn main() {
             desktop::tray_settings,
             desktop::set_close_to_tray,
             desktop::set_preload_chat,
+            desktop::set_taskbar_dot,
             startup::startup_registration,
             startup::set_startup_registration,
             startup::open_startup_settings,
@@ -100,10 +107,12 @@ fn main() {
             downloads::clear_finished_downloads,
             appearance::appearance_settings,
             appearance::set_theme,
-            appearance::set_rail_position
+            appearance::set_rail_position,
+            updates::check_for_update,
+            updates::install_update
         ])
         .build(tauri::generate_context!())
-        .expect("failed to build Oriole")
+        .expect("failed to build oriole")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 desktop::exit(app);

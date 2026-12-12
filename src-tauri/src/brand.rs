@@ -4,13 +4,13 @@
 use tauri::{Manager, Runtime};
 
 /// Used only if the config has no product name.
-pub const FALLBACK: &str = "Oriole";
+pub const FALLBACK: &str = "oriole";
 
 pub fn name<R: Runtime>(app: &impl Manager<R>) -> &str {
     app.config().product_name.as_deref().unwrap_or(FALLBACK)
 }
 
-/// A caption such as "Oriole" or "Oriole · Settings".
+/// A caption such as "oriole" or "oriole · Settings".
 pub fn caption(name: &str, pane: Option<&str>) -> String {
     pane.map_or_else(|| name.to_owned(), |pane| format!("{name} · {pane}"))
 }
@@ -21,8 +21,8 @@ mod tests {
 
     #[test]
     fn caption_names_the_app_then_the_pane() {
-        assert_eq!(caption("Oriole", None), "Oriole");
-        assert_eq!(caption("Oriole", Some("Settings")), "Oriole · Settings");
-        assert_eq!(caption("Oriole", Some("Telegram")), "Oriole · Telegram");
+        assert_eq!(caption("oriole", None), "oriole");
+        assert_eq!(caption("oriole", Some("Settings")), "oriole · Settings");
+        assert_eq!(caption("oriole", Some("Telegram")), "oriole · Telegram");
     }
 }

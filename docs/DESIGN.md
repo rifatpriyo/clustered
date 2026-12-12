@@ -1,6 +1,8 @@
-# Oriole design rules
+# oriole design rules
 
-Oriole is calm, quiet and warm: soft ivory on warm charcoal, rounded corners, ivory as the only accent, depth from 1 px edges and small surface steps rather than shadows, and short ease-out motion. When in doubt, choose the quieter option.
+oriole is calm, quiet and warm: soft ivory on warm charcoal, rounded corners, ivory as the only accent, depth from 1 px edges and small surface steps rather than shadows, and short ease-out motion. When in doubt, choose the quieter option.
+
+The name is always **oriole**, in lowercase, even at the start of a sentence. Never capitalise it in code or CSS.
 
 These rules keep new work in that style. Most of them come from two design skills, adapted to a Windows app with its own identity:
 
@@ -9,20 +11,20 @@ These rules keep new work in that style. Most of them come from two design skill
 
 `src/lib/design.test.ts` fails the build on the mechanical ones: `transition: all`, ease-in curves, scaling from zero, spinners, the pointing-hand cursor on buttons, and blur.
 
-## Where Oriole parts ways with the skills
+## Where oriole parts ways with the skills
 
-Both skills were written for other products. Where they clash with Oriole or with Windows, Oriole wins.
+Both skills were written for other products. Where they clash with oriole or with Windows, oriole wins.
 
-| The skill says | Oriole does instead | Why |
+| The skill says | oriole does instead | Why |
 | --- | --- | --- |
-| Apple: system colours, SF Pro, 17 pt body text, 44 pt targets, title-case labels | Oriole's tokens in `app.css`, Segoe UI Variable, 14 px body text, Windows sentence case, targets of at least 32 px | A Windows app with its own identity |
+| Apple: system colours, SF Pro, 17 pt body text, 44 pt targets, title-case labels | oriole's tokens in `app.css`, Segoe UI Variable, 14 px body text, Windows sentence case, targets of at least 32 px | A Windows app with its own identity |
 | Apple: no app-specific appearance setting | Keep the theme picker, with Match Windows first | People chose these themes |
-| Apple: system window controls and materials (Mica, vibrancy, Liquid Glass) | Oriole's own title bar on opaque charcoal. No Mica, acrylic or blur | The palette is exact, and depth comes from edges |
+| Apple: system window controls and materials (Mica, vibrancy, Liquid Glass) | oriole's own title bar on opaque charcoal. No Mica, acrylic or blur | The palette is exact, and depth comes from edges |
 | Translucent bars with `backdrop-filter` | No glass anywhere | Glass never belongs in the content layer |
 | Emil: soft shadows instead of borders | 1 px `--border` edges. The dropdown menu is the only surface with a shadow | Thin edges are part of the brand |
-| Emil: springs, an animation library, drag gestures, floating toasts | CSS transitions, CSS keyframes for the ring, the colour fill and the icon bounce, and Svelte's `fade` | Nothing in Oriole is dragged, and a floating toast would hide under the native service page |
+| Emil: springs, an animation library, drag gestures, floating toasts | CSS transitions, CSS keyframes for the ring, the colour fill and the icon bounce, and Svelte's `fade` | Nothing in oriole is dragged, and a floating toast would hide under the native service page |
 | Emil: staggered entrances and delight in rare moments | No staggers. The welcome grid appears at once | The start screen is seen often, and calm beats lively |
-| Apple: spend boldness on one signature element | Loading is shown two ways only: a service's icon **fills with its colour**, and the **ring**, the icon's chat bubble, marks files being saved | The icon itself says what is loading. Everything else stays quiet |
+| Apple: spend boldness on one signature element | Loading is shown two ways only: a service's icon **fills with its colour**, and the **ring**, the icon's chat bubble, marks files being saved and update checks | The icon itself says what is loading. Everything else stays quiet |
 
 ## Motion
 
@@ -70,7 +72,7 @@ Both skills were written for other products. Where they clash with Oriole or wit
 
 ## The ring
 
-`src/lib/components/brand/ProgressRing.svelte` marks files being saved, on the Downloads tile and in the Downloads list. Service tiles never use it. It is a round-capped arc travelling around a faint track, in `--primary`. It is always `aria-hidden`; the text or `aria-busy` beside it carries the meaning.
+`src/lib/components/brand/ProgressRing.svelte` marks files being saved, on the Downloads tile and in the Downloads list, and an update being checked or installed in About. Service tiles never use it. It is a round-capped arc travelling around a faint track, in `--primary`. It is always `aria-hidden`; the text or `aria-busy` beside it carries the meaning.
 
 - It fades in after 200 ms, so work that finishes sooner shows nothing.
 - Under reduced motion it holds still and pulses its opacity over 1.6 s, so it never looks stalled.
@@ -84,6 +86,14 @@ The rail sits on the left, top, right or bottom of the window, chosen in Setting
 - Its 1 px edge always faces the content. The selected marker sits in the outer gutter, on the window's edge. Tooltips open toward the content.
 - On the top and bottom the services scroll sideways, with an ordinary mouse wheel too, and Downloads and Settings stay at the far end.
 - Moving the rail is instant. The content area can move without changing size, so `App.svelte` reports its bounds again for the native service page.
+
+## The unread dot
+
+While any service has something unread, a dot sits on the lower right of the taskbar icon and on the corner of the tray icon.
+
+- It is amber, `#F5A524`, with a thin charcoal outline, `#1C1916`, so it shows on light and dark taskbars. It is the same in every theme, because the taskbar follows Windows, not oriole.
+- It is drawn in Rust (`src-tauri/src/taskbar.rs`), not from a token or an image file. Windows takes the overlay as an icon from native code, so nothing in the page can draw it.
+- It says only that something is new. Counts stay on the rail and in the tray tooltip. It never blinks, and the taskbar button never flashes.
 
 ## Pointer and shape
 
@@ -113,12 +123,12 @@ The rail sits on the left, top, right or bottom of the window, chosen in Setting
 ## Colour
 
 - Use tokens only. The Windows close-button red in `TitleBar.svelte` is the one raw colour in a component.
-- Small muted text (12 to 13 px) reaches 7:1 on the background and on cards in Oriole and Paper. `themes.test.ts` checks it.
-- When Oriole is in the background, the title bar dims to `--muted-foreground`, as Windows' own captions do.
+- Small muted text (12 to 13 px) reaches 7:1 on the background and on cards in oriole and Paper. `themes.test.ts` checks it.
+- When oriole is in the background, the title bar dims to `--muted-foreground`, as Windows' own captions do.
 
 ## Behaviour
 
 - A switch changes on the click and its save is queued (`src/lib/saveQueue.ts`). Clicks are never ignored. A failed save rolls back only that switch.
-- A successful download's toast leaves after 8 s, paused while it is hovered or focused, and while Oriole is not the active window. A failure stays until it is dismissed.
+- A successful download's toast leaves after 8 s, paused while it is hovered or focused, and while oriole is not the active window. A failure stays until it is dismissed.
 - Errors say what went wrong and how to fix it, using names people see on screen. A failed load offers Try again.
 - Nothing the shell draws may float over a visible service page.

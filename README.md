@@ -2,12 +2,12 @@
 
 <img src="docs/logo.png" width="64" height="64" alt="">
 
-<h1>Oriole</h1>
+<h1>oriole</h1>
 
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#v041"><img alt="Version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-e4dcd0?style=flat-square&labelColor=2b2622"></a>
+  <a href="CHANGELOG.md#unreleased"><img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-e4dcd0?style=flat-square&labelColor=2b2622"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -27,24 +27,24 @@
 </p>
 
 <p>
-  <a href="#-whats-new-in-v040">What's new</a> ·
+  <a href="#-whats-new-in-v041">What's new</a> ·
   <a href="#-themes">Themes</a> ·
-  <a href="#-using-oriole">Using Oriole</a> ·
+  <a href="#-using-oriole">Using oriole</a> ·
   <a href="#-build-on-windows">Build</a> ·
   <a href="#-troubleshooting">Troubleshooting</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<img src="docs/screenshots/theme-oriole.png" width="880" alt="Oriole in its own theme, warm charcoal and soft ivory, showing the service rail on the left and the start screen with a grid of eight services: Telegram, Discord, WhatsApp, Classroom, Slack, Microsoft Teams, Messenger and Gmail">
+<img src="docs/screenshots/theme-oriole.png" width="880" alt="oriole in its own theme, warm charcoal and soft ivory, showing the service rail on the left and the start screen with a grid of eight services: Telegram, Discord, WhatsApp, Classroom, Slack, Microsoft Teams, Messenger and Gmail">
 
 </div>
 
 <br>
 
 > [!NOTE]
-> **Messaging is now Oriole.** Install Oriole and it offers to remove Messaging. Your sign-ins, settings, theme and downloads come with you the first time Oriole opens.
+> **Messaging is now oriole.** Install oriole and it offers to remove Messaging. Your sign-ins, settings, theme and downloads come with you the first time oriole opens.
 
-Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classroom, Slack, Microsoft Teams, Messenger and Gmail side by side in one window. Each service keeps its own sign-in and stays loaded while you switch, so a draft or an open chat is still there when you come back. There are no API keys and no developer accounts. You sign in on each provider's own page, exactly as you would in a browser.
+oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classroom, Slack, Microsoft Teams, Messenger and Gmail side by side in one window. Each service keeps its own sign-in and stays loaded while you switch, so a draft or an open chat is still there when you come back. There are no API keys and no developer accounts. You sign in on each provider's own page, exactly as you would in a browser.
 
 <table>
   <tr>
@@ -64,7 +64,7 @@ Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
   <tr>
     <td width="33%" valign="top">
       <h3>🎨 Six theme choices</h3>
-      Oriole, Paper, Lamplight, Graphite and Midnight, or Match Windows. The title bar follows the theme too.
+      oriole, Paper, Lamplight, Graphite and Midnight, or Match Windows. The title bar follows the theme too.
     </td>
     <td width="33%" valign="top">
       <h3>🔔 Quiet alerts</h3>
@@ -79,14 +79,14 @@ Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
 
 ## ✨ What's new in v0.4.1
 
-**A calmer, steadier Oriole.** No new features to learn: the same app, with motion, wording and small details tidied up.
+**A calmer, steadier oriole.** No new features to learn: the same app, with motion, wording and small details tidied up.
 
 | | |
 | --- | --- |
 | ⭕ **One loading ring** | The ring from the icon's chat bubble is now the only loading indicator. It appears only if loading takes longer than a moment, so quick opens never flash. |
 | 🖱️ **Every click counts** | Settings switches change the moment you click them, even while another one is saving. A failed save puts back only that switch. |
-| 🪟 **Feels like Windows** | The title bar dims when Oriole is in the background, buttons show the normal arrow pointer, and switching between Paper and a dark theme crossfades instead of flashing. |
-| 📄 **Readable details** | Long file names keep their extension, small muted text is easier to read in Oriole and Paper, and errors say what failed in plain words, with **Try again** where it helps. |
+| 🪟 **Feels like Windows** | The title bar dims when oriole is in the background, buttons show the normal arrow pointer, and switching between Paper and a dark theme crossfades instead of flashing. |
+| 📄 **Readable details** | Long file names keep their extension, small muted text is easier to read in oriole and Paper, and errors say what failed in plain words, with **Try again** where it helps. |
 
 See the [changelog](CHANGELOG.md#v041) for the details, and [`docs/DESIGN.md`](docs/DESIGN.md) for the design rules behind them.
 
@@ -97,8 +97,8 @@ Pick a theme under **Settings → Appearance**. It applies instantly, recolours 
 <table>
   <tr>
     <td align="center" colspan="2">
-      <img src="docs/screenshots/theme-oriole.png" width="640" alt="Oriole theme: warm charcoal with soft ivory text and accents">
-      <br><strong>Oriole</strong> · warm charcoal and soft ivory, like the app icon. The default.
+      <img src="docs/screenshots/theme-oriole.png" width="640" alt="oriole theme: warm charcoal with soft ivory text and accents">
+      <br><strong>oriole</strong> · warm charcoal and soft ivory, like the app icon. The default.
     </td>
   </tr>
   <tr>
@@ -123,35 +123,38 @@ Pick a theme under **Settings → Appearance**. It applies instantly, recolours 
   </tr>
 </table>
 
-**Match Windows** follows your Windows light or dark mode, using Oriole in dark mode and Paper in light mode, and switches live when Windows does.
+**Match Windows** follows your Windows light or dark mode, using oriole in dark mode and Paper in light mode, and switches live when Windows does.
 
 <p align="center">
   <img src="docs/screenshots/settings-appearance.png" width="760" alt="The Appearance section of Settings, with a live miniature preview of each of the six theme choices">
 </p>
 
-## 🧭 Using Oriole
+## 🧭 Using oriole
 
 | | |
 | --- | --- |
-| **Sign in on the provider's page** | Oriole shows the official websites in Microsoft Edge WebView2. It needs no developer account, API key or OAuth client file. Google may limit sign-in in embedded browsers ([Google Account Help](https://support.google.com/accounts/answer/7675428)). |
+| **Sign in on the provider's page** | oriole shows the official websites in Microsoft Edge WebView2. It needs no developer account, API key or OAuth client file. Google may limit sign-in in embedded browsers ([Google Account Help](https://support.google.com/accounts/answer/7675428)). |
 | **Switch freely** | Service pages stay loaded while you move between them or open Settings. A valid provider session survives a full app restart. |
 | **Download files in place** | Downloads save to your Windows Downloads folder. The download button on the rail lists them, newest first, with **Open**, **Show in folder** and **Remove from list**. |
-| **Keep it running** | Turn on **Close to system tray** to keep Oriole running when the window closes. The tray menu offers **Open Oriole** and **Quit Oriole**. |
-| **Start with Windows** | **Start in the tray when I sign in to Windows** launches Oriole quietly, and **Load at sign-in** chooses which services preload. This needs the installed build. |
-| **Opt in to alerts** | Turn on **Desktop alerts** per service in Settings. Banners say "New message" unless you turn on **Show sender and message in alerts**. Selecting one restores Oriole and opens that service. The service's own notification setting and Windows notification settings must also allow it. |
-| **Make it yours** | Choose Match Windows, Oriole, Paper, Lamplight, Graphite or Midnight in **Settings → Appearance**, and place the sidebar on the left, top, right or bottom. |
+| **Keep it running** | Turn on **Close to system tray** to keep oriole running when the window closes. The tray menu offers **Open oriole**, **Check for updates** and **Quit oriole**. |
+| **See what's unread** | A small dot sits on the taskbar and tray icons while any service has something new. Turn it off under **Settings → Windows startup and tray**. |
+| **Stay up to date** | **Settings → About → Check for updates** finds, verifies and installs a new version. oriole never checks on its own. |
+| **Start with Windows** | **Start in the tray when I sign in to Windows** launches oriole quietly, and **Load at sign-in** chooses which services preload. This needs the installed build. |
+| **Opt in to alerts** | Turn on **Desktop alerts** per service in Settings. Banners say "New message" unless you turn on **Show sender and message in alerts**. Selecting one restores oriole and opens that service. The service's own notification setting and Windows notification settings must also allow it. |
+| **Make it yours** | Choose Match Windows, oriole, Paper, Lamplight, Graphite or Midnight in **Settings → Appearance**, and place the sidebar on the left, top, right or bottom. |
 
 ## 🛡️ Privacy and safety
 
-- **Your sessions stay on your PC.** Each service has its own WebView2 profile in your local app data folder. Oriole has no server and sends nothing anywhere.
+- **Your sessions stay on your PC.** Each service has its own WebView2 profile in your local app data folder. oriole has no server and sends nothing about you anywhere. It contacts GitHub only when you check for updates.
 - **Links leave only when you click them.** An external link you click opens in your default browser with the full URL. A page cannot open your browser on its own, and a popup it opens without a click is blocked unless it belongs to the service, such as a sign-in window.
 - **Programs are never launched.** `.exe`, `.msi`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.scr`, `.lnk` and similar downloads only ever open in their folder.
 - **Clean file names.** Characters Windows rejects, reserved names such as `CON`, trailing dots and hidden text-direction characters that could disguise an extension are removed. A second copy becomes `report (1).pdf`.
+- **Updates are signed.** An update installs only if its signature matches the key built into oriole.
 - **The interface never handles file paths.** Open and Show in folder name a download by its id, and the app looks up the path itself.
 
 ## 🛠️ Build on Windows
 
-Oriole is built with Tauri 2, Rust, Svelte 5 and TypeScript on Microsoft Edge WebView2.
+oriole is built with Tauri 2, Rust, Svelte 5 and TypeScript on Microsoft Edge WebView2.
 
 **You need** Node.js, pnpm, the Rust MSVC toolchain ([rustup](https://rustup.rs)), Visual Studio C++ Build Tools and WebView2, which ships with Windows 11.
 
@@ -166,10 +169,42 @@ Run the checks, then package the x64 installer from the repository root:
 pnpm check
 pnpm test
 cargo test --manifest-path src-tauri/Cargo.toml
-pnpm tauri build
+pnpm tauri build --no-sign
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x64-setup.exe`. Install that build to use the Windows startup switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/oriole_0.5.0_x64-setup.exe`. Install that build to use the Windows startup switch. `--no-sign` skips the update signature, which only a published release needs.
+
+### Publishing a release
+
+**Check for updates** reads `latest.json` from the newest GitHub release and installs only a file signed with your key.
+
+1. **Once:** create the key pair, then paste the **public** key (`oriole.key.pub`) into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+
+   ```powershell
+   pnpm tauri signer generate -w "$HOME\.tauri\oriole.key"
+   ```
+
+   Keep the private key and its password out of the repository, and back them up. If you lose them, installed copies can never update again.
+
+2. **Each release:** raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then build with the key. Without the private key, this build fails.
+
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY = "$HOME\.tauri\oriole.key"
+   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "your password"
+   pnpm tauri build
+   ```
+
+   This writes `oriole_<version>_x64-setup.exe` and `oriole_<version>_x64-setup.exe.sig`.
+
+3. **Write `latest.json`** next to them:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/release-manifest.ps1 -Notes "What changed"
+   ```
+
+4. **Publish** a GitHub release tagged `v<version>` with the `.exe`, the `.sig` and `latest.json`. Drafts and pre-releases never reach the app.
+
+Versions before 0.5.0 have no updater, so install 0.5.0 by hand once.
 
 <details>
 <summary><strong>Project map</strong></summary>
@@ -187,15 +222,18 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x
 | `src-tauri/src/downloads.rs` | Download naming, history, completion and the Downloads commands |
 | `src-tauri/src/services.rs` | The eight services, their URLs and profiles |
 | `src-tauri/src/unread.rs`, `src-tauri/src/notifications/` | Unread badges and Windows alerts |
+| `src-tauri/src/taskbar.rs` | The unread dot on the taskbar and tray icons |
 | `src-tauri/src/desktop.rs`, `src-tauri/src/startup.rs` | Tray, close-to-tray and Windows startup |
 | `src-tauri/src/appearance.rs` | The saved theme and sidebar position, and the native title bar colours |
+| `src-tauri/src/updates.rs` | Checking for, verifying and installing updates |
 | `src-tauri/src/trace.rs` | The opt-in link and download trace |
-| `src-tauri/src/migrate.rs` | Moving Messaging's sign-ins, settings and startup entry over to Oriole |
+| `src-tauri/src/migrate.rs` | Moving Messaging's sign-ins, settings and startup entry over to oriole |
 | `src-tauri/windows/installer-hooks.nsh` | The installer step that offers to remove Messaging |
-| `src/lib/brand.ts`, `src/lib/components/brand/` | The app's name and tagline, and the Oriole mark |
+| `src/lib/brand.ts`, `src/lib/components/brand/` | The app's name and tagline, and the oriole mark |
 | `docs/brand/` | Icon and mark sources, colours and usage rules |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Design rules: motion, loading, the rail, type, corners and contrast |
 | `scripts/installer-art.ps1` | Renders the installer's header and sidebar images |
+| `scripts/release-manifest.ps1` | Writes `latest.json` for a release |
 
 </details>
 
@@ -206,11 +244,11 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x
 
 <br>
 
-Oriole can print every popup, navigation and download decision to a console. Debug builds (`pnpm tauri dev`) always do. For an installed build, run it from a terminal with the trace switched on:
+oriole can print every popup, navigation and download decision to a console. Debug builds (`pnpm tauri dev`) always do. For an installed build, run it from a terminal with the trace switched on:
 
 ```powershell
 $env:ORIOLE_DEBUG_LINKS = "1"
-& "$env:LOCALAPPDATA\Oriole\oriole.exe"
+& "$env:LOCALAPPDATA\oriole\oriole.exe"
 ```
 
 Each line starts with `[links]` and names the view, the URL and the decision, for example `-> Create svc-discord-popup-1 (file window)`. `data:` URLs are shortened, and nothing is written to disk. Debug builds also allow DevTools in service views and popups.
@@ -222,7 +260,7 @@ Each line starts with `[links]` and names the view, the URL and the decision, fo
 
 <br>
 
-Google may block sign-in in embedded browsers, and some schools disable it. Gmail and Classroom then cannot be used inside Oriole. See [Google Account Help](https://support.google.com/accounts/answer/7675428).
+Google may block sign-in in embedded browsers, and some schools disable it. Gmail and Classroom then cannot be used inside oriole. See [Google Account Help](https://support.google.com/accounts/answer/7675428).
 
 </details>
 
@@ -231,16 +269,16 @@ Google may block sign-in in embedded browsers, and some schools disable it. Gmai
 
 <br>
 
-Windows startup registration only works in the installed build. Build and install `Oriole_0.4.1_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
+Windows startup registration only works in the installed build. Build and install `oriole_0.5.0_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
 
 </details>
 
 <details>
-<summary><strong>Oriole says it is moving your sign-ins from Messaging</strong></summary>
+<summary><strong>oriole says it is moving your sign-ins from Messaging</strong></summary>
 
 <br>
 
-Oriole moves Messaging's folders the first time it opens, and it can't while Messaging is running. Right-click Messaging's icon in the tray, choose **Quit**, then open Oriole again. Nothing is lost in the meantime: the folders stay exactly where they were until the move succeeds.
+oriole moves Messaging's folders the first time it opens, and it can't while Messaging is running. Right-click Messaging's icon in the tray, choose **Quit**, then open oriole again. Nothing is lost in the meantime: the folders stay exactly where they were until the move succeeds.
 
 </details>
 
@@ -396,4 +434,4 @@ See the [v0.1 milestones in the changelog](CHANGELOG.md#v010) and the [v0.1 READ
 
 ## 📄 License
 
-Oriole includes code under the MIT License. Service names and icons belong to their respective owners and are used only to identify each service.
+oriole includes code under the MIT License. Service names and icons belong to their respective owners and are used only to identify each service.

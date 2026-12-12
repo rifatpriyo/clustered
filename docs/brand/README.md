@@ -1,6 +1,6 @@
-# Oriole brand files
+# oriole brand files
 
-Oriole's icon is a soft ivory bird perched on a round chat bubble, on a warm charcoal tile. The bubble doubles as the letter O. These are the source files. The app's own copies live in `src-tauri/icons/` (Windows icon, notification icon, installer art) and in `src/lib/components/brand/OrioleMark.svelte` (the mark inside the app).
+oriole's icon is a soft ivory bird perched on a round chat bubble, on a warm charcoal tile. The bubble doubles as the letter O. These are the source files. The app's own copies live in `src-tauri/icons/` (Windows icon, notification icon, installer art) and in `src/lib/components/brand/OrioleMark.svelte` (the mark inside the app).
 
 | File | Use |
 | --- | --- |
@@ -26,7 +26,7 @@ Oriole's icon is a soft ivory bird perched on a round chat bubble, on a warm cha
 - Inside the app, use the mark on a surface, not the tiled icon. `OrioleMark.svelte` follows the theme's colours.
 - Never recolour, stretch, outline or add effects to the app icon.
 - The mark never replaces or decorates a service's own logo.
-- Write the name **Oriole** in anything a person reads. Use lowercase `oriole` only in ids, package names, file names and storage keys.
+- Write the name **oriole**, always in lowercase, even at the start of a sentence. It is a wordmark.
 
 ## In the app
 

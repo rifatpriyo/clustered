@@ -11,9 +11,10 @@
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import RailPositionPicker from './RailPositionPicker.svelte';
   import ThemePicker from './ThemePicker.svelte';
+  import UpdateCheck from './UpdateCheck.svelte';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
-  type TraySettings = { closeToTray: boolean; trayAvailable: boolean; preloadChats: ConfigurableServiceId[] };
+  type TraySettings = { closeToTray: boolean; trayAvailable: boolean; preloadChats: ConfigurableServiceId[]; taskbarDot: boolean };
   type StartupRegistration = { enabled: boolean | null; error: string | null };
 
   let { open, services }: { open: boolean; services: Service[] } = $props();
@@ -109,16 +110,21 @@
     },
   });
 
-  type WindowKey = 'closeToTray' | `preload:${ConfigurableServiceId}`;
+  type WindowKey = 'closeToTray' | 'taskbarDot' | `preload:${ConfigurableServiceId}`;
   const windowQueue = new SaveQueue<WindowKey, boolean>({
-    save: (key, enabled) => key === 'closeToTray'
-      ? invoke('set_close_to_tray', { enabled })
-      : invoke('set_preload_chat', { serviceId: key.slice('preload:'.length), enabled }),
+    save: (key, enabled) => {
+      if (key === 'closeToTray') return invoke('set_close_to_tray', { enabled });
+      if (key === 'taskbarDot') return invoke('set_taskbar_dot', { enabled });
+      return invoke('set_preload_chat', { serviceId: key.slice('preload:'.length), enabled });
+    },
     rollback: (key, saved) => {
       if (!tray) return;
       if (key === 'closeToTray') {
         tray.closeToTray = saved;
         trayError = 'Could not save the window setting.';
+      } else if (key === 'taskbarDot') {
+        tray.taskbarDot = saved;
+        trayError = 'Could not save the unread dot setting.';
       } else {
         showPreload(key.slice('preload:'.length) as ConfigurableServiceId, saved);
         preloadError = 'Could not save the load at sign-in setting.';
@@ -162,6 +168,14 @@
     tray.closeToTray = enabled;
     trayError = '';
     void windowQueue.set('closeToTray', enabled, shown);
+  }
+
+  function setTaskbarDot(enabled: boolean) {
+    if (!tray) return;
+    const shown = tray.taskbarDot;
+    tray.taskbarDot = enabled;
+    trayError = '';
+    void windowQueue.set('taskbarDot', enabled, shown);
   }
 
   function showPreload(serviceId: ConfigurableServiceId, enabled: boolean) {
@@ -251,6 +265,15 @@
             <Switch id="start-in-tray" aria-describedby="start-in-tray-help"
               bind:checked={() => startup?.enabled === true, (value) => setStartupRegistration(value)}
               disabled={startup?.enabled == null} />
+          </div>
+          <div class="row">
+            <div class="text">
+              <Label for="taskbar-dot">Show an unread dot on the taskbar icon</Label>
+              <p id="taskbar-dot-help">A small dot appears on {APP_NAME}'s taskbar icon when any service has something new.</p>
+            </div>
+            <Switch id="taskbar-dot" aria-describedby="taskbar-dot-help"
+              bind:checked={() => tray?.taskbarDot === true, (value) => setTaskbarDot(value)}
+              disabled={!tray} />
           </div>
         </div>
         {#if trayLoadFailed}
@@ -349,6 +372,7 @@
               {#if version}<p class="version">Version {version}</p>{/if}
             </div>
           </div>
+          <UpdateCheck />
           <p>{TAGLINE}</p>
           <p>Formerly Messaging.</p>
         </div>
