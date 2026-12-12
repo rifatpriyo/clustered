@@ -9,6 +9,7 @@
   import { SaveQueue } from '$lib/saveQueue';
   import { serviceIcon, type ConfigurableServiceId, type Service } from '$lib/shell';
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
+  import RailPositionPicker from './RailPositionPicker.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
@@ -217,6 +218,7 @@
         </header>
         <div class="group appearance">
           <ThemePicker labelledby="appearance-heading" />
+          <RailPositionPicker />
         </div>
       </section>
 

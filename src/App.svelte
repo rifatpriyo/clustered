@@ -11,6 +11,7 @@
   import Welcome from '$lib/components/shell/Welcome.svelte';
   import Settings from '$lib/components/settings/Settings.svelte';
   import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
+  import { railPosition } from '$lib/rail.svelte';
   import { theme } from '$lib/theme.svelte';
 
   type ShellState = { selection: Selection; services: Service[] };
@@ -88,7 +89,7 @@
 
   onMount(() => {
     let disposed = false;
-    const cleanup: (() => void)[] = [theme.start()];
+    const cleanup: (() => void)[] = [theme.start(), railPosition.start()];
 
     function track(unlisten: () => void) {
       if (disposed) unlisten();
@@ -129,6 +130,13 @@
       disposed = true;
       cleanup.forEach((unlisten) => unlisten());
     };
+  });
+
+  // Moving the rail to the opposite side moves the content area without resizing
+  // it, which no observer reports. The native page must still follow.
+  $effect(() => {
+    void railPosition.current;
+    void tick().then(() => content?.report());
   });
 
   async function activate(service: Service) {
@@ -265,10 +273,21 @@
   }
   .shell {
     display: grid;
-    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    grid-template: 'rail main' minmax(0, 1fr) / var(--rail-width) minmax(0, 1fr);
     min-height: 0;
   }
+  /* The rail stays first in the DOM on every side, so Tab order never changes. */
+  :global(html[data-rail='right']) .shell {
+    grid-template: 'main rail' minmax(0, 1fr) / minmax(0, 1fr) var(--rail-width);
+  }
+  :global(html[data-rail='top']) .shell {
+    grid-template: 'rail' var(--rail-width) 'main' minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  :global(html[data-rail='bottom']) .shell {
+    grid-template: 'main' minmax(0, 1fr) 'rail' var(--rail-width) / minmax(0, 1fr);
+  }
   .workspace {
+    grid-area: main;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;

@@ -15,6 +15,13 @@
   let { children }: { children: Snippet } = $props();
   let area: HTMLElement | undefined = $state();
 
+  let reportBounds: (() => void) | undefined;
+
+  /** Sends the bounds again. Needed after the area moves without changing size. */
+  export function report() {
+    reportBounds?.();
+  }
+
   export function getBounds(): ContentBounds | undefined {
     if (!area) return;
     const rect = area.getBoundingClientRect();
@@ -30,7 +37,7 @@
     let reporting = false;
     let disposed = false;
 
-    async function report() {
+    async function send() {
       const bounds = getBounds();
       if (!bounds || disposed) return;
       queued = bounds;
@@ -53,19 +60,21 @@
       }
     }
 
-    const observer = new ResizeObserver(report);
+    const observer = new ResizeObserver(send);
     observer.observe(area);
-    window.addEventListener('resize', report);
+    window.addEventListener('resize', send);
     const shell = getCurrentWindow();
-    const listeners = [shell.onMoved(report), shell.onScaleChanged(report)];
+    const listeners = [shell.onMoved(send), shell.onScaleChanged(send)];
     for (const listener of listeners) {
       void listener.catch(console.error);
     }
-    void report();
+    reportBounds = () => void send();
+    void send();
     return () => {
       disposed = true;
+      reportBounds = undefined;
       observer.disconnect();
-      window.removeEventListener('resize', report);
+      window.removeEventListener('resize', send);
       queued = undefined;
       for (const listener of listeners) {
         void listener.then((unlisten) => unlisten(), () => {});

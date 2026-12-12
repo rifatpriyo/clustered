@@ -5,6 +5,7 @@
   import { fade } from 'svelte/transition';
   import { APP_NAME } from '$lib/brand';
   import ProgressRing from '$lib/components/brand/ProgressRing.svelte';
+  import { railPosition } from '$lib/rail.svelte';
   import type { Service, ServiceId } from '$lib/shell';
   import { tooltipDelay } from '$lib/tooltipDelay';
   import ServiceIconFill from './ServiceIconFill.svelte';
@@ -56,20 +57,35 @@
     downloads.focus();
   }
 
+  // The tooltip always opens toward the content, whichever side the rail is on.
+  const PLACEMENT = { left: 'right', right: 'left', top: 'below', bottom: 'above' } as const;
+  type Tooltip = {
+    text: string;
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    placement: (typeof PLACEMENT)[keyof typeof PLACEMENT];
+  };
+
   // The tooltip is a native Win32 popup so it is never clipped under a service page.
-  function sendTooltip(tooltip: { text: string; x: number; y: number } | null) {
+  function sendTooltip(tooltip: Tooltip | null) {
     void invoke('set_rail_tooltip', { tooltip }).catch(console.error);
   }
 
   function show(anchor: TooltipAnchor) {
     const rect = anchor.button.getBoundingClientRect();
     const scrollport = anchor.button.closest('.services')?.getBoundingClientRect();
-    if (scrollport && (rect.top < scrollport.top || rect.bottom > scrollport.bottom)) {
+    const scrolledOut = scrollport && (railPosition.horizontal
+      ? rect.left < scrollport.left || rect.right > scrollport.right
+      : rect.top < scrollport.top || rect.bottom > scrollport.bottom);
+    if (scrolledOut) {
       hide();
       return;
     }
     // Sent straight to the new position: the native popup moves rather than blinks.
-    sendTooltip({ text: anchor.text, x: rect.right + 12, y: rect.top + 12 });
+    const { left, top, right, bottom } = rect;
+    sendTooltip({ text: anchor.text, left, top, right, bottom, placement: PLACEMENT[railPosition.current] });
     showing = true;
   }
 
@@ -114,6 +130,13 @@
     hide(true);
   }
 
+  /** An ordinary mouse wheel scrolls a horizontal rail sideways. */
+  function wheel(event: WheelEvent & { currentTarget: HTMLElement }) {
+    if (!railPosition.horizontal || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.preventDefault();
+    event.currentTarget.scrollLeft += event.deltaY;
+  }
+
   /** Counts keep their own text ("5", "12+", "99+"). Anything without a digit shows a dot. */
   function badgeText(badge: string) {
     return /\d/.test(badge) ? badge : '';
@@ -124,8 +147,14 @@
   if (event.key === 'Escape') dismissTooltip();
 }} />
 
-<nav class="rail" aria-label="{APP_NAME} navigation" onpointerleave={() => { hovered = undefined; hide(true); if (focused) updateTooltip(); }}>
-  <div class="services" onscroll={() => { hovered = undefined; focused = undefined; hide(true); }}>
+<nav
+  class="rail"
+  class:horizontal={railPosition.horizontal}
+  data-position={railPosition.current}
+  aria-label="{APP_NAME} navigation"
+  onpointerleave={() => { hovered = undefined; hide(true); if (focused) updateTooltip(); }}
+>
+  <div class="services" onwheel={wheel} onscroll={() => { hovered = undefined; focused = undefined; hide(true); }}>
     {#each services as service (service.id)}
       {@const badge = unread[service.id]}
       <button
@@ -196,6 +225,7 @@
 
 <style>
   .rail {
+    grid-area: rail;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -203,7 +233,16 @@
     min-height: 0;
     padding-block: 8px;
     background: var(--rail);
+    /* One edge, facing the content. */
     box-shadow: inset -1px 0 var(--border);
+  }
+  .rail[data-position='right'] { box-shadow: inset 1px 0 var(--border); }
+  .rail[data-position='top'] { box-shadow: inset 0 -1px var(--border); }
+  .rail[data-position='bottom'] { box-shadow: inset 0 1px var(--border); }
+  .rail.horizontal {
+    flex-direction: row;
+    min-width: 0;
+    padding: 0 8px;
   }
 
   .services {
@@ -217,6 +256,15 @@
     padding-block: 4px;
     padding-inline: calc((var(--rail-width) - var(--tile-size)) / 2);
     scrollbar-width: none;
+  }
+  .horizontal .services {
+    flex-direction: row;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    overflow: auto hidden;
+    padding-block: calc((var(--rail-width) - var(--tile-size)) / 2);
+    padding-inline: 4px;
   }
   .spacer { flex: 1 0 8px; }
 
@@ -256,16 +304,32 @@
     border-color: var(--selected-border);
     color: var(--foreground);
   }
-  /* The marker sits in the rail's left gutter, centred on the tile. */
+  /* The marker sits in the rail's outer gutter, on the window's edge, centred on the tile. */
   .tile[aria-current='true']::before {
+    --gutter: calc((var(--rail-width) - var(--tile-size)) / -2);
     content: '';
     position: absolute;
     z-index: var(--z-marker);
     inset-block: 12px;
-    left: calc((var(--rail-width) - var(--tile-size)) / -2);
+    left: var(--gutter);
     width: 3px;
     border-radius: 0 2px 2px 0;
     background: var(--primary);
+  }
+  .rail[data-position='right'] .tile[aria-current='true']::before {
+    right: var(--gutter);
+    left: auto;
+    border-radius: 2px 0 0 2px;
+  }
+  .rail.horizontal .tile[aria-current='true']::before {
+    inset: var(--gutter) 12px auto;
+    width: auto;
+    height: 3px;
+    border-radius: 0 0 2px 2px;
+  }
+  .rail[data-position='bottom'].horizontal .tile[aria-current='true']::before {
+    inset: auto 12px var(--gutter);
+    border-radius: 2px 2px 0 0;
   }
 
   .tile[aria-busy='true'] { cursor: progress; }

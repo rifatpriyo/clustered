@@ -1,11 +1,25 @@
 use serde::Deserialize;
 use tauri::Window;
 
+/// The side of its tile a tooltip opens on, always toward the content.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Placement {
+    Right,
+    Left,
+    Below,
+    Above,
+}
+
+/// A tooltip and the edges of the tile it names, in logical pixels.
 #[derive(Deserialize)]
 pub struct Tooltip {
     text: String,
-    x: f64,
-    y: f64,
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
+    placement: Placement,
 }
 
 #[tauri::command]
@@ -14,7 +28,11 @@ pub fn set_rail_tooltip(window: Window, tooltip: Option<Tooltip>) {
         return;
     }
     if let Some(tooltip) = tooltip.filter(|tip| {
-        !tip.text.is_empty() && tip.text.len() <= 64 && tip.x.is_finite() && tip.y.is_finite()
+        !tip.text.is_empty()
+            && tip.text.len() <= 64
+            && [tip.left, tip.top, tip.right, tip.bottom]
+                .into_iter()
+                .all(f64::is_finite)
     }) {
         #[cfg(windows)]
         windows::show_tooltip(&window, tooltip);
@@ -41,7 +59,7 @@ mod windows {
 
     use tauri::Window;
     use windows_sys::Win32::{
-        Foundation::{HWND, POINT},
+        Foundation::{HWND, POINT, RECT},
         Graphics::{
             Dwm::{
                 DwmSetWindowAttribute, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
@@ -53,18 +71,22 @@ mod windows {
             Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
             Controls::{
                 InitCommonControlsEx, ICC_WIN95_CLASSES, INITCOMMONCONTROLSEX, TOOLTIPS_CLASSW,
-                TTF_ABSOLUTE, TTF_TRACK, TTM_ADDTOOLW, TTM_TRACKACTIVATE, TTM_TRACKPOSITION,
-                TTM_UPDATETIPTEXTW, TTS_NOANIMATE, TTS_NOFADE, TTS_NOPREFIX, TTTOOLINFOW,
+                TTF_ABSOLUTE, TTF_TRACK, TTM_ADDTOOLW, TTM_GETBUBBLESIZE, TTM_TRACKACTIVATE,
+                TTM_TRACKPOSITION, TTM_UPDATETIPTEXTW, TTS_NOANIMATE, TTS_NOFADE, TTS_NOPREFIX,
+                TTTOOLINFOW,
             },
             WindowsAndMessaging::{
-                CreateWindowExW, DestroyWindow, GetForegroundWindow, IsIconic, IsWindowVisible,
-                SendMessageW, SystemParametersInfoW, SPI_GETHIGHCONTRAST, WS_EX_NOACTIVATE,
-                WS_EX_TOOLWINDOW, WS_POPUP,
+                CreateWindowExW, DestroyWindow, GetClientRect, GetForegroundWindow, IsIconic,
+                IsWindowVisible, SendMessageW, SystemParametersInfoW, SPI_GETHIGHCONTRAST,
+                WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
             },
         },
     };
 
-    use super::Tooltip;
+    use super::{Placement, Tooltip};
+
+    /// Logical pixels between a tile and its tooltip.
+    const GAP: f64 = 12.0;
 
     thread_local! {
         // Windows owns the popup and destroys it with the shell window.
@@ -120,6 +142,30 @@ mod windows {
         }
     }
 
+    /// Where the tooltip's top-left corner goes, in the window's physical
+    /// pixels. `size` is the tooltip's own width and height.
+    fn tooltip_origin(
+        tooltip: &Tooltip,
+        (width, height): (i32, i32),
+        window_width: i32,
+        scale: f64,
+    ) -> POINT {
+        let physical = |value: f64| (value * scale).round() as i32;
+        let beside_y = physical(tooltip.top + GAP);
+        // Centred on the tile, and kept inside the window at the rail's ends.
+        let margin = physical(4.0);
+        let centred_x = (physical((tooltip.left + tooltip.right) / 2.0) - width / 2)
+            .min(window_width - width - margin)
+            .max(margin);
+        let (x, y) = match tooltip.placement {
+            Placement::Right => (physical(tooltip.right + GAP), beside_y),
+            Placement::Left => (physical(tooltip.left - GAP) - width, beside_y),
+            Placement::Below => (centred_x, physical(tooltip.bottom + GAP)),
+            Placement::Above => (centred_x, physical(tooltip.top - GAP) - height),
+        };
+        POINT { x, y }
+    }
+
     pub(super) fn dismiss_tooltip(window: &Window) {
         let Ok(owner) = window.hwnd() else { return };
         let popup = RAIL_TOOLTIP.get();
@@ -141,10 +187,6 @@ mod windows {
             return;
         };
         let owner = owner.0;
-        let mut position = POINT {
-            x: (tooltip.x * scale).round() as i32,
-            y: (tooltip.y * scale).round() as i32,
-        };
         let mut text: Vec<u16> = tooltip.text.encode_utf16().chain([0]).collect();
         let mut tool = tool(owner);
         tool.lpszText = text.as_mut_ptr();
@@ -154,7 +196,6 @@ mod windows {
             if GetForegroundWindow() != owner
                 || IsWindowVisible(owner) == 0
                 || IsIconic(owner) != 0
-                || ClientToScreen(owner, &mut position) == 0
             {
                 return;
             }
@@ -188,6 +229,18 @@ mod windows {
                 RAIL_TOOLTIP.set(popup);
             } else {
                 SendMessageW(popup, TTM_UPDATETIPTEXTW, 0, tool_info);
+            }
+            // The size depends on the text, so it is read after the text is set:
+            // width in the low word, height in the high word.
+            let size = SendMessageW(popup, TTM_GETBUBBLESIZE, 0, tool_info) as u32;
+            let size = ((size & 0xffff) as i32, (size >> 16) as i32);
+            let mut client = RECT::default();
+            if GetClientRect(owner, &mut client) == 0 {
+                return;
+            }
+            let mut position = tooltip_origin(&tooltip, size, client.right, scale);
+            if ClientToScreen(owner, &mut position) == 0 {
+                return;
             }
             // TTM_TRACKPOSITION expects two signed screen coordinates packed into LPARAM.
             let screen_point = u32::from(position.x as u16) | (u32::from(position.y as u16) << 16);

@@ -28,6 +28,7 @@
     "allow-clear-finished-downloads",
     "allow-appearance-settings",
     "allow-set-theme",
+    "allow-set-rail-position",
     "allow-is-window-active",
     "allow-open-startup-settings",
     "core:app:allow-version",

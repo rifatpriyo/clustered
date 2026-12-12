@@ -25,6 +25,7 @@ fn main() {
             "clear_finished_downloads",
             "appearance_settings",
             "set_theme",
+            "set_rail_position",
             "is_window_active",
             "open_startup_settings",
         ]),

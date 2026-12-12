@@ -19,21 +19,23 @@
     <span>Opening {opening.name}…</span>
   </div>
 {:else}
-  <section class="welcome" aria-labelledby="welcome-heading">
-    <OrioleMark size={40} class="mark" />
-    <h1 id="welcome-heading">Welcome to {APP_NAME}</h1>
-    <p>Pick a service to get started. Each one keeps its own sign-in.</p>
-    <ul class="grid">
-      {#each services as service (service.id)}
-        <li>
-          <button type="button" class="service" onclick={() => select(service)}>
-            <img src={serviceIcon(service.id)} alt="" width="32" height="32" draggable="false" />
-            <span>{service.name}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-  </section>
+  <div class="start">
+    <section class="welcome" aria-labelledby="welcome-heading">
+      <OrioleMark size={40} class="mark" />
+      <h1 id="welcome-heading">Welcome to {APP_NAME}</h1>
+      <p>Pick a service to get started. Each one keeps its own sign-in.</p>
+      <ul class="grid">
+        {#each services as service (service.id)}
+          <li>
+            <button type="button" class="service" onclick={() => select(service)}>
+              <img src={serviceIcon(service.id)} alt="" width="32" height="32" draggable="false" />
+              <span>{service.name}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  </div>
 {/if}
 
 <style>
@@ -47,7 +49,17 @@
      that takes longer than 200 ms, so a quick open never flashes. */
   .quiet { animation: opening-appear var(--duration-fast) ease 200ms both; }
   @keyframes opening-appear { from { opacity: 0; } }
+  /* Scrolls when the window is short, most of all under a top or bottom rail. */
+  .start {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
   .welcome {
+    margin: auto;
     width: min(100%, 600px);
     padding: 32px 20px;
     text-align: center;

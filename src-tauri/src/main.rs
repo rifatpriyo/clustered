@@ -99,7 +99,8 @@ fn main() {
             downloads::remove_download,
             downloads::clear_finished_downloads,
             appearance::appearance_settings,
-            appearance::set_theme
+            appearance::set_theme,
+            appearance::set_rail_position
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Oriole")

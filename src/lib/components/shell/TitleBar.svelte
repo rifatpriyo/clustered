@@ -83,6 +83,10 @@
     /* Centres the mark over the rail below it. */
     padding-inline-start: calc((var(--rail-width) - 13px) / 2);
   }
+  /* With the rail on another side there is nothing below to centre over. */
+  :global(html:not([data-rail='left'])) .brand {
+    padding-inline-start: 14px;
+  }
   .brand :global(.mark) {
     color: var(--caption-mark);
     transition: color var(--duration-fast) ease;
