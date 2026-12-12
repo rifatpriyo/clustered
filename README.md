@@ -166,10 +166,42 @@ Run the checks, then package the x64 installer from the repository root:
 pnpm check
 pnpm test
 cargo test --manifest-path src-tauri/Cargo.toml
-pnpm tauri build
+pnpm tauri build --no-sign
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x64-setup.exe`. Install that build to use the Windows startup switch.
+The installer is written to `src-tauri/target/release/bundle/nsis/oriole_0.5.0_x64-setup.exe`. Install that build to use the Windows startup switch. `--no-sign` skips the update signature, which only a published release needs.
+
+### Publishing a release
+
+**Check for updates** reads `latest.json` from the newest GitHub release and installs only a file signed with your key.
+
+1. **Once:** create the key pair, then paste the **public** key (`oriole.key.pub`) into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+
+   ```powershell
+   pnpm tauri signer generate -w "$HOME\.tauri\oriole.key"
+   ```
+
+   Keep the private key and its password out of the repository, and back them up. If you lose them, installed copies can never update again.
+
+2. **Each release:** raise the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then build with the key. Without the private key, this build fails.
+
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY = "$HOME\.tauri\oriole.key"
+   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "your password"
+   pnpm tauri build
+   ```
+
+   This writes `oriole_<version>_x64-setup.exe` and `oriole_<version>_x64-setup.exe.sig`.
+
+3. **Write `latest.json`** next to them:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/release-manifest.ps1 -Notes "What changed"
+   ```
+
+4. **Publish** a GitHub release tagged `v<version>` with the `.exe`, the `.sig` and `latest.json`. Drafts and pre-releases never reach the app.
+
+Versions before 0.5.0 have no updater, so install 0.5.0 by hand once.
 
 <details>
 <summary><strong>Project map</strong></summary>
@@ -189,6 +221,7 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x
 | `src-tauri/src/unread.rs`, `src-tauri/src/notifications/` | Unread badges and Windows alerts |
 | `src-tauri/src/desktop.rs`, `src-tauri/src/startup.rs` | Tray, close-to-tray and Windows startup |
 | `src-tauri/src/appearance.rs` | The saved theme and sidebar position, and the native title bar colours |
+| `src-tauri/src/updates.rs` | Checking for, verifying and installing updates |
 | `src-tauri/src/trace.rs` | The opt-in link and download trace |
 | `src-tauri/src/migrate.rs` | Moving Messaging's sign-ins, settings and startup entry over to oriole |
 | `src-tauri/windows/installer-hooks.nsh` | The installer step that offers to remove Messaging |
@@ -196,6 +229,7 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x
 | `docs/brand/` | Icon and mark sources, colours and usage rules |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Design rules: motion, loading, the rail, type, corners and contrast |
 | `scripts/installer-art.ps1` | Renders the installer's header and sidebar images |
+| `scripts/release-manifest.ps1` | Writes `latest.json` for a release |
 
 </details>
 
@@ -231,7 +265,7 @@ Google may block sign-in in embedded browsers, and some schools disable it. Gmai
 
 <br>
 
-Windows startup registration only works in the installed build. Build and install `Oriole_0.4.1_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
+Windows startup registration only works in the installed build. Build and install `oriole_0.5.0_x64-setup.exe` as shown in [Build on Windows](#-build-on-windows).
 
 </details>
 

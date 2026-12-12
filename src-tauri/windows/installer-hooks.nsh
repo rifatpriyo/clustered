@@ -44,7 +44,9 @@
     StrCpy $R1 $R1 -1
   ${EndIf}
 
-  ${If} $R0 != ""
+  ; An in-app update runs without questions, and the first install already asked.
+  ${If} $UpdateMode <> 1
+  ${AndIf} $R0 != ""
   ${AndIf} $R1 != ""
   ${AndIf} ${FileExists} "$R1\uninstall.exe"
     ${If} ${Silent}

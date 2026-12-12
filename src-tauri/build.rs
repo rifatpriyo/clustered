@@ -29,6 +29,8 @@ fn main() {
             "set_rail_position",
             "is_window_active",
             "open_startup_settings",
+            "check_for_update",
+            "install_update",
         ]),
     ))
     .expect("failed to build Tauri application metadata");

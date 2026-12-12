@@ -13,6 +13,7 @@
   import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
   import { railPosition } from '$lib/rail.svelte';
   import { theme } from '$lib/theme.svelte';
+  import { updates, type UpdateProgress } from '$lib/updates.svelte';
 
   type ShellState = { selection: Selection; services: Service[] };
   type UnreadUpdate = { serviceId: ServiceId; count: string | null };
@@ -118,6 +119,12 @@
       track(await shell.listen<Download[]>('downloads-changed', ({ payload }) => {
         if (!disposed) updateDownloads(payload);
       }));
+      track(await shell.listen<UpdateProgress>('update-progress', ({ payload }) => updates.downloaded(payload)));
+      track(await shell.listen('update-installing', () => updates.installing()));
+      track(await shell.listen('open-update-check', async () => {
+        await ready;
+        if (!disposed) void openUpdateCheck();
+      }));
       if (!disposed) downloads = await invoke<Download[]>('list_downloads');
       if (!disposed) await invoke('sync_unread');
     }
@@ -210,6 +217,12 @@
     } finally {
       if (requestId === latestRequest) pendingOverlay = null;
     }
+  }
+
+  // Check for updates in the tray menu.
+  async function openUpdateCheck() {
+    if (!overlayOpen('settings')) await showOverlay('settings', true);
+    if (overlayOpen('settings')) void updates.check({ reveal: true });
   }
 
   function handleKeydown(event: KeyboardEvent) {

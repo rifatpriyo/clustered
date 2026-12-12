@@ -13,7 +13,7 @@ use tauri::{
     App, AppHandle, Manager, State, Window, WindowEvent,
 };
 
-use crate::{notifications, services::Service, settings, taskbar, webviews};
+use crate::{notifications, services::Service, settings, taskbar, updates, webviews};
 
 const TRAY_ID: &str = "oriole";
 const SETTINGS_FILE: &str = "window-settings.json";
@@ -85,8 +85,15 @@ fn create_tray(app: &App) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
+    let check = MenuItem::with_id(
+        app,
+        "check-for-updates",
+        "Check for updates",
+        true,
+        None::<&str>,
+    )?;
     let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit_item])?;
+    let menu = Menu::with_items(app, &[&show, &check, &quit_item])?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(tray_icon(app.handle())?)
         .tooltip(name)
@@ -95,6 +102,11 @@ fn create_tray(app: &App) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show-window" => {
                 restore(app);
+            }
+            "check-for-updates" => {
+                if restore(app) {
+                    updates::open_check(app);
+                }
             }
             "quit" => quit(app),
             _ => {}

@@ -11,6 +11,7 @@
   import OrioleMark from '$lib/components/brand/OrioleMark.svelte';
   import RailPositionPicker from './RailPositionPicker.svelte';
   import ThemePicker from './ThemePicker.svelte';
+  import UpdateCheck from './UpdateCheck.svelte';
 
   type AlertSettings = Partial<Record<ConfigurableServiceId, boolean>>;
   type TraySettings = { closeToTray: boolean; trayAvailable: boolean; preloadChats: ConfigurableServiceId[]; taskbarDot: boolean };
@@ -371,6 +372,7 @@
               {#if version}<p class="version">Version {version}</p>{/if}
             </div>
           </div>
+          <UpdateCheck />
           <p>{TAGLINE}</p>
           <p>Formerly Messaging.</p>
         </div>

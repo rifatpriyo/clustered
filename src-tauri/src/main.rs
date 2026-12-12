@@ -17,6 +17,7 @@ mod startup;
 mod taskbar;
 mod trace;
 mod unread;
+mod updates;
 mod webviews;
 
 fn main() {
@@ -46,12 +47,14 @@ fn main() {
         .manage(taskbar::Taskbar::default())
         .manage(downloads::Downloads::default())
         .manage(appearance::Appearance::default())
+        .manage(updates::Updates::default())
         .setup(move |app| {
             // Data from before the rename moves before anything creates Oriole's folders, so
             // the shell window is built here rather than from the config.
             if !migrate::run(app) {
                 std::process::exit(0);
             }
+            updates::setup(app.handle())?;
             let shell = app
                 .config()
                 .app
@@ -104,7 +107,9 @@ fn main() {
             downloads::clear_finished_downloads,
             appearance::appearance_settings,
             appearance::set_theme,
-            appearance::set_rail_position
+            appearance::set_rail_position,
+            updates::check_for_update,
+            updates::install_update
         ])
         .build(tauri::generate_context!())
         .expect("failed to build oriole")
