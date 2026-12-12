@@ -5,6 +5,7 @@
   "webviews": ["shell"],
   "permissions": [
     "allow-shell-state",
+    "allow-is-service-loaded",
     "allow-activate-service",
     "allow-set-settings-open",
     "allow-set-content-bounds",
@@ -27,6 +28,7 @@
     "allow-clear-finished-downloads",
     "allow-appearance-settings",
     "allow-set-theme",
+    "allow-set-rail-position",
     "allow-is-window-active",
     "allow-open-startup-settings",
     "core:app:allow-version",

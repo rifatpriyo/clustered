@@ -2,6 +2,7 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "shell_state",
+            "is_service_loaded",
             "activate_service",
             "set_settings_open",
             "set_content_bounds",
@@ -24,6 +25,7 @@ fn main() {
             "clear_finished_downloads",
             "appearance_settings",
             "set_theme",
+            "set_rail_position",
             "is_window_active",
             "open_startup_settings",
         ]),

@@ -97,6 +97,18 @@ pub async fn shell_state(views: State<'_, ServiceViews>) -> Result<ShellState, S
     })
 }
 
+/// Whether a service's page already exists, opened before or preloaded. One
+/// that is still being created does not count: the shell shows it as loading.
+#[tauri::command]
+pub async fn is_service_loaded(
+    app: AppHandle,
+    views: State<'_, ServiceViews>,
+    service_id: Service,
+) -> Result<bool, String> {
+    let session = views.session.lock().await;
+    Ok(session.creating != Some(service_id) && app.get_webview(service_id.spec().label).is_some())
+}
+
 // Creating a WebView2 child from a synchronous command can deadlock on Windows.
 #[tauri::command]
 pub async fn activate_service(

@@ -11,6 +11,7 @@
   import Welcome from '$lib/components/shell/Welcome.svelte';
   import Settings from '$lib/components/settings/Settings.svelte';
   import type { Download, Overlay, Selection, Service, ServiceId } from '$lib/shell';
+  import { railPosition } from '$lib/rail.svelte';
   import { theme } from '$lib/theme.svelte';
 
   type ShellState = { selection: Selection; services: Service[] };
@@ -28,6 +29,9 @@
   );
   let pendingOverlay = $state<{ overlay: Overlay; open: boolean } | null>(null);
   let opening = $state<Service | null>(null);
+  // The service whose icon is filling with colour. Set only for a first load, and
+  // cleared once both the fill and the load are done.
+  let filling = $state<ServiceId | null>(null);
   // An error shown above the page, with the action that failed so it can be retried.
   let error = $state<{ message: string; retry?: () => void } | null>(null);
 
@@ -85,7 +89,7 @@
 
   onMount(() => {
     let disposed = false;
-    const cleanup: (() => void)[] = [theme.start()];
+    const cleanup: (() => void)[] = [theme.start(), railPosition.start()];
 
     function track(unlisten: () => void) {
       if (disposed) unlisten();
@@ -128,6 +132,13 @@
     };
   });
 
+  // Moving the rail to the opposite side moves the content area without resizing
+  // it, which no observer reports. The native page must still follow.
+  $effect(() => {
+    void railPosition.current;
+    void tick().then(() => content?.report());
+  });
+
   async function activate(service: Service) {
     const bounds = content?.getBounds();
     if (!bounds) {
@@ -138,7 +149,13 @@
     const requestId = nextRequest();
     pendingOverlay = null;
     opening = service;
+    // A second click on the same service keeps its fill going.
+    if (filling !== service.id) filling = null;
     error = null;
+    // If this can't be answered, open the service without the fill.
+    const loaded = await invoke<boolean>('is_service_loaded', { serviceId: service.id }).catch(() => true);
+    if (requestId !== latestRequest) return;
+    if (!loaded) filling = service.id;
     try {
       const result = await invoke<Selection>('activate_service', {
         serviceId: service.id,
@@ -147,10 +164,14 @@
       });
       if (requestId === latestRequest) {
         selection = result;
-        if (result.error) fail(result.error, () => void activate(service));
+        if (result.error) {
+          filling = null;
+          fail(result.error, () => void activate(service));
+        }
       }
     } catch (cause) {
       if (requestId === latestRequest) {
+        filling = null;
         fail(cause instanceof Error ? cause.message : String(cause), () => void activate(service));
       }
     } finally {
@@ -168,6 +189,7 @@
 
     const requestId = nextRequest();
     opening = null;
+    filling = null;
     pendingOverlay = { overlay, open };
     error = null;
     const command = overlay === 'settings' ? 'set_settings_open' : 'set_downloads_open';
@@ -213,11 +235,13 @@
     {services}
     active={selection.active}
     opening={opening?.id ?? null}
+    {filling}
     {unread}
     settingsOpen={selection.settingsOpen}
     downloadsOpen={selection.downloadsOpen}
     {activeDownloads}
     select={activate}
+    filled={(id) => { if (filling === id) filling = null; }}
     toggleSettings={() => showOverlay('settings', !overlayOpen('settings'))}
     toggleDownloads={() => showOverlay('downloads', !overlayOpen('downloads'))}
   />
@@ -234,7 +258,7 @@
       <Settings open={selection.settingsOpen} {services} />
       <Downloads open={selection.downloadsOpen} {downloads} {services} />
       {#if !selection.settingsOpen && !selection.downloadsOpen && !selection.active}
-        <Welcome {services} {opening} select={activate} />
+        <Welcome {services} {opening} {filling} select={activate} />
       {/if}
     </ContentArea>
   </div>
@@ -249,10 +273,21 @@
   }
   .shell {
     display: grid;
-    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    grid-template: 'rail main' minmax(0, 1fr) / var(--rail-width) minmax(0, 1fr);
     min-height: 0;
   }
+  /* The rail stays first in the DOM on every side, so Tab order never changes. */
+  :global(html[data-rail='right']) .shell {
+    grid-template: 'main rail' minmax(0, 1fr) / minmax(0, 1fr) var(--rail-width);
+  }
+  :global(html[data-rail='top']) .shell {
+    grid-template: 'rail' var(--rail-width) 'main' minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  :global(html[data-rail='bottom']) .shell {
+    grid-template: 'main' minmax(0, 1fr) 'rail' var(--rail-width) / minmax(0, 1fr);
+  }
   .workspace {
+    grid-area: main;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;

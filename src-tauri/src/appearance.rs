@@ -1,4 +1,4 @@
-// Theme persistence and native caption colours for the local shell.
+// Theme and sidebar position persistence, and native caption colours, for the local shell.
 // Service webviews keep their own appearance: nothing here touches them.
 
 use std::sync::Mutex;
@@ -91,22 +91,37 @@ impl ThemeChoice {
     }
 }
 
-#[derive(Default, Deserialize, Serialize)]
+/// The side of the window the service rail sits on.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RailPosition {
+    #[default]
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
 pub struct AppearanceSettings {
     #[serde(default)]
     theme: ThemeChoice,
+    /// Missing from files saved before the rail could move, which means left.
+    #[serde(default, rename = "railPosition")]
+    rail_position: RailPosition,
 }
 
 #[derive(Default)]
-pub struct Appearance(Mutex<ThemeChoice>);
+pub struct Appearance(Mutex<AppearanceSettings>);
 
-/// Reads the saved choice. A missing or invalid file means Oriole.
+/// Reads the saved settings and returns the theme. A missing or invalid file
+/// means Oriole with the rail on the left.
 pub fn load(app: &AppHandle) -> ThemeChoice {
-    let choice = crate::settings::path(app, FILE)
-        .map(|path| crate::settings::read::<AppearanceSettings>(&path).theme)
+    let settings: AppearanceSettings = crate::settings::path(app, FILE)
+        .map(|path| crate::settings::read(&path))
         .unwrap_or_default();
-    *app.state::<Appearance>().0.lock().expect("appearance") = choice;
-    choice
+    *app.state::<Appearance>().0.lock().expect("appearance") = settings;
+    settings.theme
 }
 
 /// Colours the native caption and window background for the saved theme.
@@ -125,9 +140,7 @@ pub fn apply(app: &AppHandle, choice: ThemeChoice) {
 
 #[tauri::command]
 pub fn appearance_settings(state: State<'_, Appearance>) -> AppearanceSettings {
-    AppearanceSettings {
-        theme: *state.0.lock().expect("appearance"),
-    }
+    *state.0.lock().expect("appearance")
 }
 
 /// Saves the choice and recolours the caption. The shell also calls this when
@@ -140,14 +153,37 @@ pub fn set_theme(
 ) -> Result<(), String> {
     // Hold the lock while writing so the last request is the one saved.
     let mut current = state.0.lock().expect("appearance");
-    if *current != theme {
+    if current.theme != theme {
         let path = crate::settings::path(&app, FILE)?;
-        crate::settings::write(&path, &AppearanceSettings { theme })
+        let next = AppearanceSettings { theme, ..*current };
+        crate::settings::write(&path, &next)
             .map_err(|_| "Could not save the theme.".to_owned())?;
-        *current = theme;
+        *current = next;
     }
     drop(current);
     apply(&app, theme);
+    Ok(())
+}
+
+/// Saves the side the service rail sits on. The shell moves the rail itself.
+#[tauri::command]
+pub fn set_rail_position(
+    app: AppHandle,
+    state: State<'_, Appearance>,
+    position: RailPosition,
+) -> Result<(), String> {
+    // Hold the lock while writing so the last request is the one saved.
+    let mut current = state.0.lock().expect("appearance");
+    if current.rail_position != position {
+        let path = crate::settings::path(&app, FILE)?;
+        let next = AppearanceSettings {
+            rail_position: position,
+            ..*current
+        };
+        crate::settings::write(&path, &next)
+            .map_err(|_| "Could not save the sidebar position.".to_owned())?;
+        *current = next;
+    }
     Ok(())
 }
 
@@ -206,14 +242,51 @@ mod tests {
             ThemeChoice::Midnight,
             ThemeChoice::Graphite,
         ] {
-            crate::settings::write(&path, &AppearanceSettings { theme }).unwrap();
+            let settings = AppearanceSettings {
+                theme,
+                ..Default::default()
+            };
+            crate::settings::write(&path, &settings).unwrap();
             assert_eq!(
                 crate::settings::read::<AppearanceSettings>(&path).theme,
                 theme
             );
         }
         let saved = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(saved, r#"{"theme":"graphite"}"#);
+        assert_eq!(saved, r#"{"theme":"graphite","railPosition":"left"}"#);
+    }
+
+    #[test]
+    fn files_without_a_rail_position_mean_left() {
+        let old: AppearanceSettings = serde_json::from_str(r#"{"theme":"paper"}"#).unwrap();
+        assert_eq!(old.theme, ThemeChoice::Paper);
+        assert_eq!(old.rail_position, RailPosition::Left);
+    }
+
+    #[test]
+    fn rail_positions_round_trip_with_the_theme() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(FILE);
+        for (rail_position, name) in [
+            (RailPosition::Left, "left"),
+            (RailPosition::Top, "top"),
+            (RailPosition::Right, "right"),
+            (RailPosition::Bottom, "bottom"),
+        ] {
+            let settings = AppearanceSettings {
+                theme: ThemeChoice::Midnight,
+                rail_position,
+            };
+            crate::settings::write(&path, &settings).unwrap();
+            let saved = std::fs::read_to_string(&path).unwrap();
+            assert_eq!(
+                saved,
+                format!(r#"{{"theme":"midnight","railPosition":"{name}"}}"#)
+            );
+            let read: AppearanceSettings = crate::settings::read(&path);
+            assert_eq!(read.theme, ThemeChoice::Midnight);
+            assert_eq!(read.rail_position, rail_position);
+        }
     }
 
     #[test]

@@ -50,7 +50,7 @@ Oriole puts the official web apps for Telegram, Discord, WhatsApp, Google Classr
   <tr>
     <td width="33%" valign="top">
       <h3>🧭 One rail, eight services</h3>
-      Switch with a click. Pages stay loaded, with unread badges where the service reports a count.
+      Switch with a click. Pages stay loaded, with unread badges where the service reports a count. Put the sidebar on the left, top, right or bottom.
     </td>
     <td width="33%" valign="top">
       <h3>🔐 Separate sign-ins</h3>
@@ -139,7 +139,7 @@ Pick a theme under **Settings → Appearance**. It applies instantly, recolours 
 | **Keep it running** | Turn on **Close to system tray** to keep Oriole running when the window closes. The tray menu offers **Open Oriole** and **Quit Oriole**. |
 | **Start with Windows** | **Start in the tray when I sign in to Windows** launches Oriole quietly, and **Load at sign-in** chooses which services preload. This needs the installed build. |
 | **Opt in to alerts** | Turn on **Desktop alerts** per service in Settings. Banners say "New message" unless you turn on **Show sender and message in alerts**. Selecting one restores Oriole and opens that service. The service's own notification setting and Windows notification settings must also allow it. |
-| **Make it yours** | Choose Match Windows, Oriole, Paper, Lamplight, Graphite or Midnight in **Settings → Appearance**. |
+| **Make it yours** | Choose Match Windows, Oriole, Paper, Lamplight, Graphite or Midnight in **Settings → Appearance**, and place the sidebar on the left, top, right or bottom. |
 
 ## 🛡️ Privacy and safety
 
@@ -181,19 +181,20 @@ The installer is written to `src-tauri/target/release/bundle/nsis/Oriole_0.4.1_x
 | `src/App.svelte`, `src/lib/components/shell/` | The shell: service rail, start screen, notices and download toast |
 | `src/lib/components/settings/`, `src/lib/components/downloads/` | The Settings and Downloads panes |
 | `src/app.css`, `src/lib/theme.svelte.ts` | Theme tokens and the theme store |
+| `src/lib/rail.svelte.ts` | The sidebar position store |
 | `src-tauri/src/webviews.rs` | Creating, showing and placing service views, and their popups |
 | `src-tauri/src/links.rs`, `src-tauri/src/links/windows.rs` | Which links stay in a service, open a file window or go to the browser |
 | `src-tauri/src/downloads.rs` | Download naming, history, completion and the Downloads commands |
 | `src-tauri/src/services.rs` | The eight services, their URLs and profiles |
 | `src-tauri/src/unread.rs`, `src-tauri/src/notifications/` | Unread badges and Windows alerts |
 | `src-tauri/src/desktop.rs`, `src-tauri/src/startup.rs` | Tray, close-to-tray and Windows startup |
-| `src-tauri/src/appearance.rs` | The saved theme and the native title bar colours |
+| `src-tauri/src/appearance.rs` | The saved theme and sidebar position, and the native title bar colours |
 | `src-tauri/src/trace.rs` | The opt-in link and download trace |
 | `src-tauri/src/migrate.rs` | Moving Messaging's sign-ins, settings and startup entry over to Oriole |
 | `src-tauri/windows/installer-hooks.nsh` | The installer step that offers to remove Messaging |
 | `src/lib/brand.ts`, `src/lib/components/brand/` | The app's name and tagline, and the Oriole mark |
 | `docs/brand/` | Icon and mark sources, colours and usage rules |
-| [`docs/DESIGN.md`](docs/DESIGN.md) | Design rules: motion, the progress ring, type, corners and contrast |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Design rules: motion, loading, the rail, type, corners and contrast |
 | `scripts/installer-art.ps1` | Renders the installer's header and sidebar images |
 
 </details>
