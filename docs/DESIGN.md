@@ -20,9 +20,9 @@ Both skills were written for other products. Where they clash with Oriole or wit
 | Apple: system window controls and materials (Mica, vibrancy, Liquid Glass) | Oriole's own title bar on opaque charcoal. No Mica, acrylic or blur | The palette is exact, and depth comes from edges |
 | Translucent bars with `backdrop-filter` | No glass anywhere | Glass never belongs in the content layer |
 | Emil: soft shadows instead of borders | 1 px `--border` edges. The dropdown menu is the only surface with a shadow | Thin edges are part of the brand |
-| Emil: springs, an animation library, drag gestures, floating toasts | CSS transitions, CSS keyframes for the ring, and Svelte's `fade` | Nothing in Oriole is dragged, and a floating toast would hide under the native service page |
+| Emil: springs, an animation library, drag gestures, floating toasts | CSS transitions, CSS keyframes for the ring, the colour fill and the icon bounce, and Svelte's `fade` | Nothing in Oriole is dragged, and a floating toast would hide under the native service page |
 | Emil: staggered entrances and delight in rare moments | No staggers. The welcome grid appears at once | The start screen is seen often, and calm beats lively |
-| Apple: spend boldness on one signature element | The signature is the **ring**, the icon's chat bubble, used as the only loading indicator | One signature, everything else quiet |
+| Apple: spend boldness on one signature element | Loading is shown two ways only: a service's icon **fills with its colour**, and the **ring**, the icon's chat bubble, marks files being saved | The icon itself says what is loading. Everything else stays quiet |
 
 ## Motion
 
@@ -35,13 +35,15 @@ Both skills were written for other products. Where they clash with Oriole or wit
 | `--duration-fast` | 120 ms | Hover, press, and every exit |
 | `--duration` | 160 ms | Enters |
 | `--duration-theme` | 200 ms | The light/dark crossfade |
+| `--duration-fill` | 1000 ms | A service icon filling with its colour on its first load |
+| `--duration-hop` | 360 ms | The bounce of a service icon under the pointer |
 
 `--ease-out` shares its name with Tailwind's theme variable. The `:root` value is unlayered, so it wins, and the `ease-out` utility uses the same curve.
 
 ### When to animate
 
-- **Never** for rail navigation, switching panes, opening or closing Settings and Downloads, or anything done from the keyboard. These stay instant. There is no sliding selection marker.
-- **Hover:** colour only, with plain `ease`.
+- **Never** for rail navigation, switching services or panes, moving the rail to another side, opening or closing Settings and Downloads, or anything done from the keyboard. These stay instant. There is no sliding selection marker.
+- **Hover:** colour only, with plain `ease`. The one exception is a service's icon, on the rail and the start screen. It bounces once when the pointer enters its tile: up 4 px at 106 %, then 1 px past rest at 98 %, then still. Only the icon moves, never the tile, badge or marker. It never loops, and never plays on keyboard focus. Downloads and Settings are not services, so they keep colour only.
 - **Notices, menus and badges:** 120 to 160 ms, ease-out, opacity and at most a few pixels of movement.
 - **Theme changes:** a 200 ms crossfade, only when the brightness flips (Paper to a dark theme or back). Dark to dark is instant, and start-up never fades.
 - Never animate the notice strip's height. Each frame would resize the native service page under it.
@@ -56,13 +58,32 @@ Both skills were written for other products. Where they clash with Oriole or wit
 - Hover styles apply only under `@media (hover: hover) and (pointer: fine)`, so a tapped tile doesn't stay lit on a touch screen. Tailwind's `hover:` variant already does this.
 - Under reduced motion nothing scales, slides or spins. Opacity changes stay, including the crossfade.
 
+## Loading a service
+
+`src/lib/components/shell/ServiceIconFill.svelte` shows a service opening for the first time, on its rail tile and beside "Opening…" on the start screen.
+
+- It starts on the click, with no delay. The icon turns black and white at 70 % opacity, and a coloured copy rises over it from bottom to top in 1 s.
+- The fill is a fixed 1 s, not real progress. It always finishes, even if the service is ready sooner. If loading takes longer, the coloured icon breathes between 100 % and 65 % opacity, and settles at the end of a breath.
+- A service that is already loaded, opened before or preloaded, switches at once with no fill. Rust answers that through `is_service_loaded`.
+- A failure or a newer click puts the icon back to normal at once.
+- Under reduced motion the colour fades in over the same second and then holds still. In a Windows contrast theme the icon keeps its colour.
+
 ## The ring
 
-`src/lib/components/brand/ProgressRing.svelte` is Oriole's only loading indicator: a round-capped arc travelling around a faint track, in `--primary`. It is always `aria-hidden`; the text or `aria-busy` beside it carries the meaning.
+`src/lib/components/brand/ProgressRing.svelte` marks files being saved, on the Downloads tile and in the Downloads list. Service tiles never use it. It is a round-capped arc travelling around a faint track, in `--primary`. It is always `aria-hidden`; the text or `aria-busy` beside it carries the meaning.
 
-- It fades in after 200 ms, so work that finishes sooner shows nothing. Welcome's "Opening…" line does the same.
+- It fades in after 200 ms, so work that finishes sooner shows nothing.
 - Under reduced motion it holds still and pulses its opacity over 1.6 s, so it never looks stalled.
 - In a Windows contrast theme it draws in `Highlight`.
+
+## The rail
+
+The rail sits on the left, top, right or bottom of the window, chosen in Settings and applied through `data-rail` on `<html>`. The title bar is always at the top.
+
+- Its contents, their order and its place in the DOM are the same on every side, so Tab order never changes.
+- Its 1 px edge always faces the content. The selected marker sits in the outer gutter, on the window's edge. Tooltips open toward the content.
+- On the top and bottom the services scroll sideways, with an ordinary mouse wheel too, and Downloads and Settings stay at the far end.
+- Moving the rail is instant. The content area can move without changing size, so `App.svelte` reports its bounds again for the native service page.
 
 ## Pointer and shape
 

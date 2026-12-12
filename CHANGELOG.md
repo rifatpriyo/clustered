@@ -16,6 +16,19 @@ Every notable change to Oriole (called Messaging before v0.4.0), newest first. D
 
 ---
 
+## Unreleased
+
+### ✨ What you'll notice
+
+| Where | What changed |
+| --- | --- |
+| **Loading** | The first time you open a service, its icon turns black and white and fills with its colour over about a second, on the rail and on the start screen. If the service needs longer, the icon gently breathes until it is ready. This replaces the spinning ring, which now only marks files being saved. A service that is already loaded opens at once, as before. With reduced motion on, the colour fades in instead. |
+| **Hover** | A service's icon gives one small bounce when the pointer reaches it, on the rail and on the start screen. With reduced motion on, it stays still. |
+| **Sidebar position** | The sidebar can sit on the left, top, right or bottom. Choose under **Settings → Appearance**. It moves at once and is remembered between launches. |
+| **Start screen** | Scrolls when the window is too short to show every service. |
+
+---
+
 ## v0.4.1
 
 **2026-12-12** · Design polish. Nothing new to learn: Oriole just feels steadier.
