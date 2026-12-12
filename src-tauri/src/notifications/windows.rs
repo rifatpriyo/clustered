@@ -41,7 +41,7 @@ use windows_sys::Win32::{
 use winreg::{enums::HKEY_CURRENT_USER, RegKey};
 
 use super::{
-    banner, click_callback, open_service, route, toast_xml, trusted_origin, Alerts, Icons,
+    banner, click_callback, leaves_unread, open_service, route, toast_xml, trusted_origin, Alerts, Icons,
     Previews, Service,
 };
 
@@ -157,7 +157,14 @@ pub(super) fn attach(view: &Webview, service: Service) {
                             .get(&service)
                             .copied()
                             .unwrap_or(false);
-                        let (foreground, focused) = chat_focus(parent.0);
+                        let ChatFocus {
+                            foreground,
+                            visible,
+                            focused,
+                        } = chat_focus(parent.0);
+                        if leaves_unread(service, &origin, enabled, foreground && visible) {
+                            crate::unread::mark_alerted(&app, service);
+                        }
                         let page = if enabled && service.has_contextual_signals() {
                             sender.and_then(|core| {
                                 let mut source = PWSTR::null();
@@ -211,7 +218,16 @@ pub(super) fn attach(view: &Webview, service: Service) {
     });
 }
 
-fn chat_focus(container: HWND) -> (bool, bool) {
+struct ChatFocus {
+    /// oriole is the active window.
+    foreground: bool,
+    /// The service is the one on screen.
+    visible: bool,
+    /// The service has the keyboard.
+    focused: bool,
+}
+
+fn chat_focus(container: HWND) -> ChatFocus {
     unsafe {
         let window = GetAncestor(container, GA_ROOT);
         let foreground = !window.is_null()
@@ -219,10 +235,15 @@ fn chat_focus(container: HWND) -> (bool, bool) {
             && IsIconic(window) == 0
             && GetForegroundWindow() == window;
         let focus = GetFocus();
-        let focused = IsWindowVisible(container) != 0
+        let visible = IsWindowVisible(container) != 0;
+        let focused = visible
             && !focus.is_null()
             && (focus == container || IsChild(container, focus) != 0);
-        (foreground, focused)
+        ChatFocus {
+            foreground,
+            visible,
+            focused,
+        }
     }
 }
 

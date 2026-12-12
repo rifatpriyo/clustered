@@ -166,7 +166,22 @@ pub async fn activate_service(
             }
             result
         });
+    drop(session);
+    see_visible(app).await;
     Ok(result)
+}
+
+/// Clears the alert mark of the service on screen, if someone can see it:
+/// oriole is the active window and no pane covers the service.
+pub async fn see_visible(app: &AppHandle) {
+    let visible = {
+        let views = app.state::<ServiceViews>();
+        let session = views.session.lock().await;
+        session.activation.visible()
+    };
+    if let Some(service) = visible.filter(|_| crate::focus::window_active(app)) {
+        crate::unread::seen(app, service);
+    }
 }
 
 #[tauri::command]
@@ -201,7 +216,7 @@ async fn set_overlay(
 ) -> Result<ActivationResult, String> {
     let mut session = views.session.lock().await;
     let bounds = session.update_bounds(bounds)?;
-    Ok(session
+    let result = session
         .activation
         .set_overlay(request_id, overlay, open, |active, target| {
             if let Some(view) = service_view(shell.app_handle(), active) {
@@ -224,7 +239,11 @@ async fn set_overlay(
                 },
             );
             Ok(())
-        }))
+        });
+    drop(session);
+    // Closing a pane shows the service behind it again.
+    see_visible(shell.app_handle()).await;
+    Ok(result)
 }
 
 fn set_caption(shell: &Webview, pane: Option<&str>) {

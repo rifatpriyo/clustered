@@ -13,16 +13,28 @@ use tauri::{
     App, AppHandle, Manager, State, Window, WindowEvent,
 };
 
-use crate::{notifications, services::Service, settings, webviews};
+use crate::{notifications, services::Service, settings, taskbar, webviews};
 
 const TRAY_ID: &str = "oriole";
 const SETTINGS_FILE: &str = "window-settings.json";
 
-#[derive(Clone, Default, Deserialize, Serialize)]
+// A field missing from the file takes its value from `Default`.
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct WindowSettings {
     close_to_tray: bool,
     preload_chats: HashSet<Service>,
+    taskbar_dot: bool,
+}
+
+impl Default for WindowSettings {
+    fn default() -> Self {
+        Self {
+            close_to_tray: false,
+            preload_chats: HashSet::new(),
+            taskbar_dot: true,
+        }
+    }
 }
 
 impl WindowSettings {
@@ -47,6 +59,7 @@ pub struct TraySettings {
     close_to_tray: bool,
     tray_available: bool,
     preload_chats: Vec<Service>,
+    taskbar_dot: bool,
 }
 
 pub fn setup(app: &App) -> bool {
@@ -75,7 +88,7 @@ fn create_tray(app: &App) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(app, "quit", format!("Quit {name}"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit_item])?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(tray_icon(app)?)
+        .icon(tray_icon(app.handle())?)
         .tooltip(name)
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -103,7 +116,7 @@ fn create_tray(app: &App) -> tauri::Result<()> {
 /// The tray draws at the small icon size (16 px at 100 %, 24 at 150 %), where
 /// the icon file has a tuned layer. Shrinking the large window icon would
 /// lose it, so load the small layer from the exe directly.
-fn tray_icon(app: &App) -> tauri::Result<tauri::image::Image<'static>> {
+fn tray_icon(app: &AppHandle) -> tauri::Result<tauri::image::Image<'static>> {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON};
@@ -122,6 +135,44 @@ fn tray_icon(app: &App) -> tauri::Result<tauri::image::Image<'static>> {
         )))
 }
 
+/// "oriole", or "oriole · 3 unread" for three services with something unread.
+pub fn set_tray_tooltip(app: &AppHandle, services: usize) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let unread = (services > 0).then(|| format!("{services} unread"));
+    let tooltip = crate::brand::caption(crate::brand::name(app), unread.as_deref());
+    if let Err(error) = tray.set_tooltip(Some(tooltip)) {
+        crate::trace::link_trace!("tray tooltip failed: {error}");
+    }
+}
+
+/// Draws the unread dot on the tray icon, or takes it off.
+pub fn set_tray_dot(app: &AppHandle, show: bool) {
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let changed = tray_icon(app).and_then(|icon| {
+        tray.set_icon(Some(if show {
+            taskbar::with_dot(&icon)
+        } else {
+            icon
+        }))
+    });
+    if let Err(error) = changed {
+        crate::trace::link_trace!("tray dot show={show} failed: {error}");
+    }
+}
+
+/// Whether the person wants the unread dot.
+pub fn taskbar_dot(app: &AppHandle) -> bool {
+    app.state::<Desktop>()
+        .preferences
+        .lock()
+        .expect("window settings")
+        .taskbar_dot
+}
+
 #[tauri::command]
 pub fn tray_settings(app: AppHandle, state: State<'_, Desktop>) -> TraySettings {
     let preferences = state.preferences.lock().expect("window settings");
@@ -129,7 +180,25 @@ pub fn tray_settings(app: AppHandle, state: State<'_, Desktop>) -> TraySettings 
         close_to_tray: preferences.close_to_tray,
         tray_available: app.tray_by_id(TRAY_ID).is_some(),
         preload_chats: preferences.startup_chats(),
+        taskbar_dot: preferences.taskbar_dot,
     }
+}
+
+#[tauri::command]
+pub fn set_taskbar_dot(
+    app: AppHandle,
+    state: State<'_, Desktop>,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut preferences = state.preferences.lock().expect("window settings");
+    let mut updated = preferences.clone();
+    updated.taskbar_dot = enabled;
+    let path = settings::path(&app, SETTINGS_FILE)?;
+    settings::write(&path, &updated).map_err(|_| "Could not save the unread dot setting.")?;
+    *preferences = updated;
+    drop(preferences);
+    taskbar::refresh(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -198,6 +267,7 @@ pub fn restore(app: &AppHandle) -> bool {
     if window.is_minimized().unwrap_or(false) {
         let _ = window.unminimize();
     }
+    taskbar::reapply(app);
     let _ = window.set_focus();
     true
 }
@@ -302,11 +372,30 @@ mod tests {
         let legacy: WindowSettings = serde_json::from_str(r#"{"closeToTray":true}"#).unwrap();
         assert!(legacy.close_to_tray);
         assert!(legacy.startup_chats().is_empty());
+        assert!(legacy.taskbar_dot);
         let selected: WindowSettings =
             serde_json::from_str(r#"{"closeToTray":true,"preloadChats":["slack","classroom"]}"#)
                 .unwrap();
         assert_eq!(selected.startup_chats(), [Service::Slack]);
         assert!(selected.close_to_tray);
+    }
+
+    #[test]
+    fn the_unread_dot_is_on_until_turned_off() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(SETTINGS_FILE);
+        assert!(settings::read::<WindowSettings>(&path).taskbar_dot);
+        for taskbar_dot in [false, true] {
+            let settings = WindowSettings {
+                taskbar_dot,
+                ..Default::default()
+            };
+            settings::write(&path, &settings).unwrap();
+            assert_eq!(
+                settings::read::<WindowSettings>(&path).taskbar_dot,
+                taskbar_dot
+            );
+        }
     }
 
     #[test]

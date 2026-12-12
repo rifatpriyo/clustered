@@ -18,6 +18,7 @@
     "allow-tray-settings",
     "allow-set-close-to-tray",
     "allow-set-preload-chat",
+    "allow-set-taskbar-dot",
     "allow-startup-registration",
     "allow-set-startup-registration",
     "allow-set-downloads-open",

@@ -14,6 +14,7 @@ mod profile;
 mod services;
 mod settings;
 mod startup;
+mod taskbar;
 mod trace;
 mod unread;
 mod webviews;
@@ -42,6 +43,7 @@ fn main() {
         .manage(startup::LaunchState::new(minimized))
         .manage(webviews::ServiceViews::default())
         .manage(unread::UnreadCounts::default())
+        .manage(taskbar::Taskbar::default())
         .manage(downloads::Downloads::default())
         .manage(appearance::Appearance::default())
         .setup(move |app| {
@@ -65,6 +67,7 @@ fn main() {
             notifications::setup(app);
             downloads::setup(app.handle());
             focus::watch(app.handle());
+            taskbar::watch(app.handle());
             let tray_available = desktop::setup(app);
             startup::ready(app.handle(), tray_available);
             if minimized && tray_available {
@@ -89,6 +92,7 @@ fn main() {
             desktop::tray_settings,
             desktop::set_close_to_tray,
             desktop::set_preload_chat,
+            desktop::set_taskbar_dot,
             startup::startup_registration,
             startup::set_startup_registration,
             startup::open_startup_settings,

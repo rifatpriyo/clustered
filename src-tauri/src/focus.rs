@@ -90,6 +90,10 @@ pub fn sync_all(app: &AppHandle) {
         }
         // The title bar dims and the download toast pauses while Oriole is in the background.
         let _ = app.emit_to(EventTarget::webview("shell"), "window-active", active);
+        if active {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { crate::webviews::see_visible(&app).await });
+        }
     });
 }
 

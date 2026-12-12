@@ -15,6 +15,7 @@ fn main() {
             "tray_settings",
             "set_close_to_tray",
             "set_preload_chat",
+            "set_taskbar_dot",
             "startup_registration",
             "set_startup_registration",
             "set_downloads_open",
