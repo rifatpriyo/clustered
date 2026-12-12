@@ -21,6 +21,8 @@
 	--duration-theme: 200ms;
 	/* A service icon filling with its colour while the service first loads. */
 	--duration-fill: 1000ms;
+	/* The small bounce of a service icon under the pointer. */
+	--duration-hop: 360ms;
 	/* Enter, exit and press. Nothing starts slowly while people watch. */
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	/* Moving from one place on screen to another. */
@@ -238,6 +240,15 @@
 ::view-transition-new(root) {
 	animation-duration: var(--duration-theme);
 	animation-timing-function: ease;
+}
+
+/* One small bounce when the pointer reaches a service's icon. The rail and the
+   start screen both use it. The lift stays inside the 48 px tile. */
+@keyframes service-hop {
+	0% { transform: none; }
+	40% { transform: translateY(-4px) scale(1.06); }
+	70% { transform: translateY(1px) scale(0.98); }
+	100% { transform: none; }
 }
 
 /* Menus float over the shell only. A soft, neutral shadow: no colour, no glow. */

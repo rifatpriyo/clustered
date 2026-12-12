@@ -101,6 +101,9 @@
   @media (hover: hover) and (pointer: fine) {
     .service:hover { background: var(--accent); border-color: var(--selected-border); }
   }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .service:hover img { animation: service-hop var(--duration-hop) var(--ease-out); }
+  }
   .service:active { transform: scale(0.97); }
   .service span {
     max-width: 100%;

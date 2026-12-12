@@ -241,6 +241,11 @@
   @media (hover: hover) and (pointer: fine) {
     .tile:hover { background: var(--accent); color: var(--foreground); }
   }
+  /* Only a service's icon bounces, once each time the pointer enters its tile.
+     The tile itself stays still, so the tooltip and the badge do too. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .tile:hover :global(.service-icon) { animation: service-hop var(--duration-hop) var(--ease-out); }
+  }
   .tile:active { transform: scale(0.97); }
   .tile:focus-visible {
     outline: 2px solid var(--ring);
