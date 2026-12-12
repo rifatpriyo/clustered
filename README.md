@@ -7,7 +7,7 @@
 <p><strong>Eight messaging, mail and classroom services in one calm Windows app.</strong></p>
 
 <p>
-  <a href="CHANGELOG.md#v041"><img alt="Version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-e4dcd0?style=flat-square&labelColor=2b2622"></a>
+  <a href="CHANGELOG.md#unreleased"><img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-e4dcd0?style=flat-square&labelColor=2b2622"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078d4?style=flat-square">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square">
   <img alt="Svelte 5" src="https://img.shields.io/badge/Svelte-5-ff3e00?style=flat-square">
@@ -27,7 +27,7 @@
 </p>
 
 <p>
-  <a href="#-whats-new-in-v040">What's new</a> ·
+  <a href="#-whats-new-in-v041">What's new</a> ·
   <a href="#-themes">Themes</a> ·
   <a href="#-using-oriole">Using oriole</a> ·
   <a href="#-build-on-windows">Build</a> ·
@@ -136,17 +136,20 @@ Pick a theme under **Settings → Appearance**. It applies instantly, recolours 
 | **Sign in on the provider's page** | oriole shows the official websites in Microsoft Edge WebView2. It needs no developer account, API key or OAuth client file. Google may limit sign-in in embedded browsers ([Google Account Help](https://support.google.com/accounts/answer/7675428)). |
 | **Switch freely** | Service pages stay loaded while you move between them or open Settings. A valid provider session survives a full app restart. |
 | **Download files in place** | Downloads save to your Windows Downloads folder. The download button on the rail lists them, newest first, with **Open**, **Show in folder** and **Remove from list**. |
-| **Keep it running** | Turn on **Close to system tray** to keep oriole running when the window closes. The tray menu offers **Open oriole** and **Quit oriole**. |
+| **Keep it running** | Turn on **Close to system tray** to keep oriole running when the window closes. The tray menu offers **Open oriole**, **Check for updates** and **Quit oriole**. |
+| **See what's unread** | A small dot sits on the taskbar and tray icons while any service has something new. Turn it off under **Settings → Windows startup and tray**. |
+| **Stay up to date** | **Settings → About → Check for updates** finds, verifies and installs a new version. oriole never checks on its own. |
 | **Start with Windows** | **Start in the tray when I sign in to Windows** launches oriole quietly, and **Load at sign-in** chooses which services preload. This needs the installed build. |
 | **Opt in to alerts** | Turn on **Desktop alerts** per service in Settings. Banners say "New message" unless you turn on **Show sender and message in alerts**. Selecting one restores oriole and opens that service. The service's own notification setting and Windows notification settings must also allow it. |
 | **Make it yours** | Choose Match Windows, oriole, Paper, Lamplight, Graphite or Midnight in **Settings → Appearance**, and place the sidebar on the left, top, right or bottom. |
 
 ## 🛡️ Privacy and safety
 
-- **Your sessions stay on your PC.** Each service has its own WebView2 profile in your local app data folder. oriole has no server and sends nothing anywhere.
+- **Your sessions stay on your PC.** Each service has its own WebView2 profile in your local app data folder. oriole has no server and sends nothing about you anywhere. It contacts GitHub only when you check for updates.
 - **Links leave only when you click them.** An external link you click opens in your default browser with the full URL. A page cannot open your browser on its own, and a popup it opens without a click is blocked unless it belongs to the service, such as a sign-in window.
 - **Programs are never launched.** `.exe`, `.msi`, `.bat`, `.cmd`, `.ps1`, `.vbs`, `.scr`, `.lnk` and similar downloads only ever open in their folder.
 - **Clean file names.** Characters Windows rejects, reserved names such as `CON`, trailing dots and hidden text-direction characters that could disguise an extension are removed. A second copy becomes `report (1).pdf`.
+- **Updates are signed.** An update installs only if its signature matches the key built into oriole.
 - **The interface never handles file paths.** Open and Show in folder name a download by its id, and the app looks up the path itself.
 
 ## 🛠️ Build on Windows
@@ -219,6 +222,7 @@ Versions before 0.5.0 have no updater, so install 0.5.0 by hand once.
 | `src-tauri/src/downloads.rs` | Download naming, history, completion and the Downloads commands |
 | `src-tauri/src/services.rs` | The eight services, their URLs and profiles |
 | `src-tauri/src/unread.rs`, `src-tauri/src/notifications/` | Unread badges and Windows alerts |
+| `src-tauri/src/taskbar.rs` | The unread dot on the taskbar and tray icons |
 | `src-tauri/src/desktop.rs`, `src-tauri/src/startup.rs` | Tray, close-to-tray and Windows startup |
 | `src-tauri/src/appearance.rs` | The saved theme and sidebar position, and the native title bar colours |
 | `src-tauri/src/updates.rs` | Checking for, verifying and installing updates |
